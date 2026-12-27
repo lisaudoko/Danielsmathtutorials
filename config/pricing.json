@@ -1,0 +1,95 @@
+{
+  "note": "SUGGESTED prices in Jamaican dollars. Lisa must confirm before launch. The server reads this file; the browser never decides a price.",
+  "currency": "JMD",
+  "premium": {
+    "month": {
+      "price": 1500,
+      "aiQuestions": 50
+    },
+    "examSeason": {
+      "price": 6500,
+      "months": 6,
+      "aiQuestionsPerMonth": 50,
+      "autoRenew": false
+    }
+  },
+  "free": {
+    "aiQuestions": 5,
+    "resets": false
+  },
+  "packs": [
+    {
+      "questions": 25,
+      "price": 350
+    },
+    {
+      "questions": 50,
+      "price": 600
+    },
+    {
+      "questions": 100,
+      "price": 1000
+    }
+  ],
+  "live": {
+    "minutes": 30,
+    "CSEC": {
+      "single": 2000,
+      "packOf4": 7200,
+      "tutorPay": 1400
+    },
+    "CAPE": {
+      "single": 2400,
+      "packOf4": 8800,
+      "tutorPay": 1700
+    },
+    "A Level": {
+      "single": 2400,
+      "packOf4": 8800,
+      "tutorPay": 1700
+    },
+    "subjects": [
+      "cmath",
+      "cbio",
+      "cchem",
+      "cphy",
+      "cape",
+      "cap2",
+      "capa1",
+      "capa",
+      "capb1",
+      "capb2",
+      "capc1",
+      "capc2",
+      "capp1",
+      "capp2",
+      "alev"
+    ],
+    "onRequestOnly": true,
+    "payFirst": true,
+    "minimumNoticeHours": 24,
+    "tutorsTeachAllLiveSubjects": true,
+    "cancellation": {
+      "fullRefundHoursBefore": 24,
+      "fullRefundBeforeTutorConfirms": true,
+      "lateCancelRefundPercent": 0,
+      "noShowRefundPercent": 0,
+      "noShowAfterMinutes": 10,
+      "payTutorOnLateCancelOrNoShow": true,
+      "tutorCancelsOrMisses": "full refund or free new time, family chooses, tutor not paid"
+    }
+  },
+  "tutorHours": {
+    "timeZone": "America/Jamaica",
+    "weekdays": [
+      "15:00",
+      "21:00"
+    ],
+    "weekends": [
+      "09:00",
+      "16:00"
+    ],
+    "bufferMinutes": 0,
+    "note": "Times that can be requested. Tutors are not on duty. They work only for a paid request."
+  }
+}

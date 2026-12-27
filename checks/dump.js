@@ -1,0 +1,5 @@
+const fs=require('fs'),vm=require('vm');const c={Math,OUT:[]};vm.createContext(c);
+vm.runInContext(['maths','bank','bank2','bank3','bank4','maths2','cape1','cape2','cape3'].map(f=>fs.readFileSync(f+'.js','utf8')).join('\n')+`
+const pt=s=>String(s).replace(/<svg.*?<\\/svg>/g,m=>' FIG['+[...m.matchAll(/<text[^>]*>([^<]*)</g)].map(x=>x[1]).join('|')+'] ').replace(/<sup>(.*?)<\\/sup>/g,'**($1)').replace(/<sub>(.*?)<\\/sub>/g,'_$1').replace(/<span class="fr"><span>(.*?)<\\/span><span>(.*?)<\\/span><\\/span>/g,'(($1)/($2))').replace(/<span class="mx(?: dt)?">.*?<\\/span><\\/span>/g,m=>'['+[...m.matchAll(/<i>(.*?)<\\/i>/g)].map(x=>x[1]).join(',')+']').replace(/<\\/t[dh]>/g,' ').replace(/<[^>]+>/g,'').replace(/−/g,'-').replace(/²/g,'**2').replace(/³/g,'**3').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+for(const t of Object.values(T))for(const s of t.skills){if(POOL[s.k])continue;let n=0;for(let i=0;i<4000&&n<60;i++){const q=s.g();if(!q)continue;n++;OUT.push({k:s.k,q:pt(q.q)+pt(q.fig||''),o:q.o.map(pt),a:q.a})}}
+`,c);fs.writeFileSync('dump.json',JSON.stringify(c.OUT));console.log(c.OUT.length,new Set(c.OUT.map(x=>x.k)).size);

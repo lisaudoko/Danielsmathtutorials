@@ -1,0 +1,260 @@
+const express = require('express');
+const crypto = require('crypto');
+const path = require('path');
+const { askHandler } = require('./ask');
+const FREE_QUESTIONS = require('../config/pricing.json').free.aiQuestions;
+const { hashPassword, checkPassword, newLoginCode, cleanCode, limiter } = require('./security');
+
+const DAYS = 30;
+const MAX_STUDENTS = 8;
+
+function createApp({ db, mail, secret, appUrl, production = false, limitScale = 1,
+  claude = null, model = 'claude-opus-5-6', adminEmail = null }) {
+  const app = express();
+  app.disable('x-powered-by');
+  if (production) app.set('trust proxy', 1);
+
+  const hmac = s => crypto.createHmac('sha256', secret).update(s).digest('hex');
+  const newToken = () => crypto.randomBytes(32).toString('base64url');
+  const fail = (res, status, error) => res.status(status).json({ error });
+
+  app.use((req, res, next) => {
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
+    next();
+  });
+  app.use('/api', (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    if (req.method === 'GET') return next();
+    // Stops other websites from sending requests with a signed-in user's cookie.
+    const origin = req.get('origin');
+    if (origin && origin !== new URL(appUrl).origin) return fail(res, 403, 'That request came from another site.');
+    if (!req.is('application/json')) return fail(res, 415, 'Send JSON.');
+    next();
+  });
+  app.use('/api/ask', express.json({ limit: '6mb' })); // room for one photo
+  app.use('/api', express.json({ limit: '600kb' }));
+
+  // ---------- sessions ----------
+  const cookie = (req, name) => (req.headers.cookie || '').split(/;\s*/)
+    .find(c => c.startsWith(name + '='))?.slice(name.length + 1);
+  const opts = { sameSite: 'lax', secure: production, path: '/' };
+  const clearCookies = res => { res.clearCookie('ap_session', opts); res.clearCookie('ap_who', opts); };
+
+  async function signIn(req, res, { accountId = null, studentId = null }) {
+    const old = cookie(req, 'ap_session');
+    if (old) await db.query('DELETE FROM sessions WHERE token_hash=$1', [hmac(old)]);
+    const token = newToken();
+    const maxAge = DAYS * 864e5;
+    await db.query('INSERT INTO sessions (token_hash, account_id, student_id, expires_at) VALUES ($1,$2,$3,$4)',
+      [hmac(token), accountId, studentId, new Date(Date.now() + maxAge)]);
+    res.cookie('ap_session', token, { ...opts, httpOnly: true, maxAge });
+    // Not a secret and never trusted. bridge.js reads it to keep each student's saved copy apart.
+    if (studentId) res.cookie('ap_who', String(studentId), { ...opts, maxAge });
+    else res.clearCookie('ap_who', opts);
+  }
+
+  async function session(req) {
+    const token = cookie(req, 'ap_session');
+    if (!token) return null;
+    const [s] = await db.query(
+      `SELECT s.account_id, s.student_id, a.role, st.first_name, st.ai_allowed
+         FROM sessions s
+         LEFT JOIN accounts a ON a.id = s.account_id
+         LEFT JOIN students st ON st.id = s.student_id
+        WHERE s.token_hash=$1 AND s.expires_at > now()`, [hmac(token)]);
+    return s || null;
+  }
+  const need = test => async (req, res, next) => {
+    req.who = await session(req);
+    if (!req.who) return fail(res, 401, 'Please sign in.');
+    if (!test(req.who)) return fail(res, 403, 'This sign-in cannot do that.');
+    next();
+  };
+  const parent = need(w => w.role === 'parent');
+  const student = need(w => w.student_id);
+
+  const limits = { signup: limiter(5 * limitScale, 36e5), login: limiter(20 * limitScale, 9e5), email: limiter(8 * limitScale, 9e5) };
+  const slow = res => fail(res, 429, 'Too many tries. Wait a few minutes and try again.');
+
+  // ---------- sign-up and sign-in ----------
+  const cleanEmail = s => String(s || '').trim().toLowerCase();
+  const cleanName = s => String(s || '').trim().replace(/\s+/g, ' ');
+  const goodName = s => /^[\p{L}][\p{L} '-]{0,29}$/u.test(s);
+
+  app.post('/api/signup', async (req, res) => {
+    if (!limits.signup(req.ip)) return slow(res);
+    const { password, role, firstName, over18, agree } = req.body || {};
+    const email = cleanEmail(req.body?.email);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return fail(res, 400, 'Enter a real email address.');
+    if (typeof password !== 'string' || password.length < 10 || password.length > 200) return fail(res, 400, 'Use a password of at least 10 characters.');
+    if (role !== 'parent' && role !== 'adult_student') return fail(res, 400, 'Choose who is signing up.');
+    if (over18 !== true) return fail(res, 400, 'You must be 18 or over to create this account.');
+    if (agree !== true) return fail(res, 400, 'Tick the box to agree.');
+    const name = cleanName(firstName);
+    if (role === 'adult_student' && !goodName(name)) return fail(res, 400, 'Enter your first name.');
+
+    const hash = await hashPassword(password);
+    const token = newToken();
+    const known = await db.tx(async t => {
+      const [old] = await t.query('SELECT id, email_confirmed_at FROM accounts WHERE email=$1', [email]);
+      if (old?.email_confirmed_at) return true;
+      // An unconfirmed sign-up is replaced, so a mistake can be fixed by signing up again.
+      if (old) await t.query('DELETE FROM accounts WHERE id=$1', [old.id]);
+      const [a] = await t.query('INSERT INTO accounts (email, password_hash, role) VALUES ($1,$2,$3) RETURNING id', [email, hash, role]);
+      if (role === 'adult_student') {
+        const [s] = await t.query('INSERT INTO students (account_id, first_name, ai_allowed) VALUES ($1,$2,true) RETURNING id', [a.id, name]);
+        await t.query('INSERT INTO credits (student_id, free) VALUES ($1,$2)', [s.id, FREE_QUESTIONS]);
+      }
+      await t.query('INSERT INTO email_tokens (token_hash, account_id, expires_at) VALUES ($1,$2,$3)',
+        [hmac(token), a.id, new Date(Date.now() + 864e5)]);
+      return false;
+    });
+
+    // The answer is the same either way, so nobody can test which emails have accounts.
+    try {
+      await mail(known
+        ? { to: email, subject: 'You already have an Ackee Prep account', text: `Sign in here: ${appUrl}/signin.html\nIf you did not try to sign up, ignore this email.` }
+        : { to: email, subject: 'Confirm your Ackee Prep email', text: `Open this link within 24 hours and type your password:\n${appUrl}/confirm.html#${token}\nIf you did not sign up, ignore this email.` });
+    } catch (e) {
+      console.error(e.message);
+      return fail(res, 502, 'We could not send the email. Please try again.');
+    }
+    res.status(202).json({ ok: true });
+  });
+
+  // The password is asked for again, so opening the link alone (or an email scanner) does nothing.
+  app.post('/api/confirm', async (req, res) => {
+    if (!limits.email(req.ip)) return slow(res);
+    const { token, password } = req.body || {};
+    const [a] = await db.query(
+      `SELECT a.id, a.role, a.password_hash FROM email_tokens e JOIN accounts a ON a.id = e.account_id
+        WHERE e.token_hash=$1 AND e.expires_at > now()`, [hmac(String(token || ''))]);
+    if (!a) return fail(res, 400, 'This link has expired or was already used. Sign up again.');
+    if (typeof password !== 'string' || !await checkPassword(password, a.password_hash)) return fail(res, 401, 'That password is not right.');
+    await db.query('UPDATE accounts SET email_confirmed_at=now() WHERE id=$1', [a.id]);
+    await db.query('DELETE FROM email_tokens WHERE account_id=$1', [a.id]);
+    await startAccountSession(req, res, a);
+  });
+
+  async function startAccountSession(req, res, a) {
+    let studentId = null;
+    if (a.role === 'adult_student') studentId = (await db.query('SELECT id FROM students WHERE account_id=$1', [a.id]))[0].id;
+    await signIn(req, res, { accountId: a.id, studentId });
+    res.json({ ok: true, role: a.role });
+  }
+
+  const dummy = hashPassword(newToken());
+  app.post('/api/login', async (req, res) => {
+    const { code, password } = req.body || {};
+    if (code !== undefined) {
+      if (!limits.login(req.ip)) return slow(res);
+      const [s] = await db.query('SELECT id FROM students WHERE login_code_hash=$1', [hmac(cleanCode(code))]);
+      if (!s) return fail(res, 401, 'That code is not right. Ask your parent or guardian to check it.');
+      await signIn(req, res, { studentId: s.id });
+      return res.json({ ok: true, role: 'student' });
+    }
+    const email = cleanEmail(req.body?.email);
+    if (!limits.login(req.ip) || !limits.email(email)) return slow(res);
+    const [a] = await db.query('SELECT id, role, password_hash, email_confirmed_at FROM accounts WHERE email=$1', [email]);
+    const right = await checkPassword(String(password || ''), a ? a.password_hash : await dummy);
+    if (!a || !right) return fail(res, 401, 'The email or password is not right.');
+    if (!a.email_confirmed_at) return fail(res, 403, 'Confirm your email first. Check your inbox, or sign up again for a new link.');
+    await startAccountSession(req, res, a);
+  });
+
+  app.post('/api/logout', async (req, res) => {
+    const token = cookie(req, 'ap_session');
+    if (token) await db.query('DELETE FROM sessions WHERE token_hash=$1', [hmac(token)]);
+    clearCookies(res);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/me', async (req, res) => {
+    const w = await session(req);
+    if (!w) { clearCookies(res); return res.json({ signedIn: false }); }
+    const [cred] = w.student_id ? await db.query('SELECT free, paid FROM credits WHERE student_id=$1', [w.student_id]) : [];
+    res.json({ signedIn: true, role: w.role || 'student', studentId: w.student_id, firstName: w.first_name,
+      ai: !!(claude && w.ai_allowed), cred: w.student_id ? cred || { free: 0, paid: 0 } : null });
+  });
+
+  // ---------- student profiles (parents only, and only their own) ----------
+  app.get('/api/students', parent, async (req, res) => {
+    res.json(await db.query('SELECT id, first_name AS "firstName", ai_allowed AS "aiAllowed" FROM students WHERE account_id=$1 ORDER BY id', [req.who.account_id]));
+  });
+
+  app.post('/api/students', parent, async (req, res) => {
+    const name = cleanName(req.body?.firstName);
+    if (!goodName(name)) return fail(res, 400, 'Enter a first name, using letters only.');
+    if (req.body?.agree !== true) return fail(res, 400, 'Tick the box to agree.');
+    const [{ n }] = await db.query('SELECT count(*)::int AS n FROM students WHERE account_id=$1', [req.who.account_id]);
+    if (n >= MAX_STUDENTS) return fail(res, 400, `One account can have up to ${MAX_STUDENTS} students.`);
+    const code = newLoginCode();
+    const s = await db.tx(async t => {
+      const [made] = await t.query('INSERT INTO students (account_id, first_name, login_code_hash) VALUES ($1,$2,$3) RETURNING id',
+        [req.who.account_id, name, hmac(cleanCode(code))]);
+      await t.query('INSERT INTO credits (student_id, free) VALUES ($1,$2)', [made.id, FREE_QUESTIONS]);
+      return made;
+    });
+    res.status(201).json({ id: s.id, firstName: name, code });
+  });
+
+  // A new code also signs the student out everywhere.
+  app.post('/api/students/:id/code', parent, async (req, res) => {
+    const id = Number(req.params.id);
+    const code = newLoginCode();
+    const [s] = Number.isSafeInteger(id) ? await db.query(
+      'UPDATE students SET login_code_hash=$1 WHERE id=$2 AND account_id=$3 RETURNING id, first_name',
+      [hmac(cleanCode(code)), id, req.who.account_id]) : [];
+    if (!s) return fail(res, 404, 'No such student.');
+    await db.query('DELETE FROM sessions WHERE student_id=$1', [s.id]);
+    res.json({ id: s.id, firstName: s.first_name, code });
+  });
+
+  // The parent decides whether a child can use the AI assistant.
+  app.put('/api/students/:id/ai', parent, async (req, res) => {
+    const id = Number(req.params.id), allowed = req.body?.allowed;
+    if (typeof allowed !== 'boolean') return fail(res, 400, 'Choose on or off.');
+    const [s] = Number.isSafeInteger(id) ? await db.query(
+      'UPDATE students SET ai_allowed=$1 WHERE id=$2 AND account_id=$3 RETURNING id', [allowed, id, req.who.account_id]) : [];
+    if (!s) return fail(res, 404, 'No such student.');
+    res.json({ ok: true });
+  });
+
+  app.post('/api/ask', student, askHandler({ db, claude, model, mail, adminEmail }));
+
+  // ---------- progress: only ever the signed-in student's own ----------
+  app.get('/api/progress', student, async (req, res) => {
+    const [p] = await db.query('SELECT json, updated_at FROM progress WHERE student_id=$1', [req.who.student_id]);
+    res.json(p ? { exists: true, json: p.json, upd: Number(p.updated_at) } : { exists: false });
+  });
+
+  app.put('/api/progress', student, async (req, res) => {
+    const { studentId, json, upd } = req.body || {};
+    // An old tab may still hold another child's progress.
+    if (String(studentId) !== String(req.who.student_id)) return fail(res, 409, 'A different student is signed in now.');
+    let data;
+    try { data = JSON.parse(json); } catch { data = null; }
+    if (!data || data.v !== 1 || !Number.isSafeInteger(upd) || upd < 0) return fail(res, 400, 'That progress could not be read.');
+    // The server owns the plan and question counts, so the browser's copies are not kept.
+    delete data.plan;
+    delete data.cred;
+    // A device with a fast clock must not block later saves from other devices.
+    const at = Math.min(upd, Date.now() + 3e5);
+    await db.query(
+      `INSERT INTO progress (student_id, json, updated_at) VALUES ($1,$2,$3)
+       ON CONFLICT (student_id) DO UPDATE SET json=$2, updated_at=$3 WHERE progress.updated_at <= $3`,
+      [req.who.student_id, JSON.stringify(data), at]);
+    res.json({ ok: true });
+  });
+
+  app.use('/api', (req, res) => fail(res, 404, 'Not found.'));
+  app.use(express.static(path.join(__dirname, '..', 'public')));
+  app.use((err, req, res, next) => {
+    if (err.status && err.status < 500) return fail(res, err.status, 'That request could not be read.');
+    console.error(err);
+    fail(res, 500, 'Something went wrong. Please try again.');
+  });
+  return app;
+}
+
+module.exports = { createApp };

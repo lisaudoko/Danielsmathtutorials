@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Create an account · Ackee Prep</title><link rel="stylesheet" href="account.css"></head><body><main>
+<a class="tap" href="/">← Ackee Prep</a>
+<h1>Create an account</h1>
+<p class="mut">Under 18? Ask a parent or guardian to do this.</p>
+<form data-api="/api/signup">
+<label for="role">I am</label><select id="role" name="role"><option value="parent">A parent or guardian</option><option value="adult_student">A student aged 18 or over</option></select>
+<div id="namebox" hidden><label for="firstName">Your first name</label><input id="firstName" name="firstName" maxlength="30" autocomplete="given-name"></div>
+<label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required>
+<label for="password">Password, at least 10 characters</label><input id="password" name="password" type="password" minlength="10" autocomplete="new-password" required>
+<label class="ck"><input type="checkbox" name="over18" required> I am 18 or over</label>
+<label class="ck"><input type="checkbox" name="agree" required> I agree to Ackee Prep saving these details to run my account</label>
+<button class="go">Create account</button>
+</form>
+<p id="note" role="status"></p>
+</main><script src="account.js"></script></body></html>
