@@ -1,0 +1,158 @@
+---
+// A short tour for new members. It opens by itself once, the first time someone
+// reaches My learning or My account, and again from any [data-tour] button.
+// Stops are in the script. Add one only when its page works.
+---
+<dialog id="tour" class="no-print" aria-labelledby="tour-title">
+  <div class="light"></div>
+  <div class="card">
+    <div class="top">
+      <p class="count"></p>
+      <button type="button" data-skip>Skip tour</button>
+    </div>
+    <h2 id="tour-title" tabindex="-1"></h2>
+    <p class="text"></p>
+    <div class="actions">
+      <button class="button quiet" type="button" data-back>Back</button>
+      <button class="button" type="button" data-next></button>
+      <a class="button quiet" href="/pricing/" data-plans>See plans</a>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { mostShards, shardsPerHour } from '../lib/shards';
+  import { supabase } from '../lib/supabase';
+
+  interface Stop {
+    /** The page it is on. Without one, it opens on the current page. */
+    page?: string;
+    /** What to light up: the first of these that is visible. */
+    show?: string;
+    title: string;
+    text: string;
+  }
+  const stops: Stop[] = [
+    { title: "Welcome to Daniel's Math Tutorials", text: 'Take a one-minute tour to see where everything is.' },
+    { page: '/learn/', show: '#next, #courses, #status', title: 'Start with My learning', text: 'This page shows your courses, your progress and what to do next.' },
+    { page: '/lessons/', show: '.levels', title: 'Find lessons in Courses', text: 'Choose your grade or course, then open a lesson. Each one has worked examples and ends with a quiz.' },
+    { page: '/lessons/', show: '[data-shards]', title: 'Shards are for quizzes', text: `A question you miss uses 1 shard. You get ${shardsPerHour} back every hour, up to ${mostShards}. Get every quiz in a unit perfect to earn 1.` },
+    { page: '/resources/', show: '.ready', title: 'Practice on paper', text: 'Open free charts and worksheets here, then print them or use them on screen.' },
+    { page: '/account/', show: '#students', title: 'Manage your account', text: 'Check your details or change your grade. A new grade stays for 30 days. You can also take this tour again.' },
+    { page: '/learn/', show: '#next, #courses, #status', title: 'You are ready to start', text: 'All reading lessons are free. If you want more later, Pro adds video lessons and quizzes with no shard limit, and Premium adds help from a tutor.' },
+  ];
+
+  const key = 'dmt-tour';
+  const tour = document.querySelector<HTMLDialogElement>('#tour')!;
+  const $ = <T extends HTMLElement = HTMLElement>(selector: string) => tour.querySelector<T>(selector)!;
+  const light = $('.light');
+  const card = $('.card');
+  let at = 0;
+  let lit: HTMLElement | undefined;
+
+  const targets = () => (stops[at].show ? [...document.querySelectorAll<HTMLElement>(stops[at].show!)] : []);
+
+  function place() {
+    if (!tour.open) return;
+    const target = targets().find((item) => item.offsetHeight);
+    if (target !== lit) {
+      lit = target;
+      if (target) scrollTo({ top: target.getBoundingClientRect().top + scrollY - 24, behavior: 'instant' });
+    }
+    const wide = document.documentElement.clientWidth;
+    const gap = 14;
+    if (!target) {
+      light.style.cssText = 'left: 50%; top: 50%; width: 0; height: 0';
+      card.style.left = `${(wide - card.offsetWidth) / 2}px`;
+      card.style.top = `${Math.max((innerHeight - card.offsetHeight) / 2, gap)}px`;
+      return;
+    }
+    const box = target.getBoundingClientRect();
+    const left = Math.max(box.left - 8, 4);
+    const right = Math.min(box.right + 8, wide - 4);
+    const top = Math.max(box.top - 8, 4);
+    const above = top > innerHeight - card.offsetHeight - 6 * gap;
+    // Tall targets are only partly lit, so the card always fits on the screen.
+    const bottom = Math.min(box.bottom + 8, above ? innerHeight - 4 : innerHeight - card.offsetHeight - 2 * gap);
+    light.style.cssText = `left: ${left}px; top: ${top}px; width: ${right - left}px; height: ${Math.max(bottom - top, 0)}px`;
+    card.style.left = `${Math.max(Math.min(left, wide - card.offsetWidth - gap), gap)}px`;
+    card.style.top = `${above ? Math.max(top - card.offsetHeight - gap, gap) : bottom + gap}px`;
+  }
+  // Some targets appear only after the page has loaded its information.
+  const sizes = new ResizeObserver(place);
+
+  function go(index: number) {
+    at = index;
+    sessionStorage.setItem(key, String(at));
+    const stop = stops[at];
+    if (stop.page && stop.page !== location.pathname) return location.assign(stop.page);
+    const last = at === stops.length - 1;
+    $('.count').textContent = at ? `${at} of ${stops.length - 1}` : '';
+    $('h2').textContent = stop.title;
+    $('.text').textContent = stop.text;
+    $('[data-skip]').hidden = last;
+    $('[data-back]').hidden = at === 0;
+    $('[data-next]').textContent = at === 0 ? 'Start the tour' : last ? 'Start learning' : 'Next';
+    $('[data-plans]').hidden = !last;
+    if (!tour.open) tour.showModal();
+    lit = undefined;
+    sizes.disconnect();
+    [card, document.querySelector('main')!, ...targets()].forEach((item) => sizes.observe(item));
+    place();
+    $('h2').focus({ preventScroll: true });
+  }
+
+  function end() {
+    sessionStorage.removeItem(key);
+    sizes.disconnect();
+    if (tour.open) tour.close();
+  }
+
+  $('[data-back]').addEventListener('click', () => go(at - 1));
+  $('[data-skip]').addEventListener('click', end);
+  $('[data-plans]').addEventListener('click', end);
+  $('[data-next]').addEventListener('click', () => {
+    if (at < stops.length - 1) return go(at + 1);
+    end();
+    document.querySelector<HTMLAnchorElement>('#next:not([hidden]) .button')?.click();
+  });
+  // The Escape key also skips the tour.
+  tour.addEventListener('close', end);
+  addEventListener('resize', place);
+  addEventListener('scroll', place, { passive: true });
+  document.addEventListener('click', (event) => { if ((event.target as Element).closest('[data-tour]')) go(0); });
+
+  async function begin() {
+    const saved = sessionStorage.getItem(key);
+    if (saved !== null) {
+      // The Back button may have led to an earlier stop's page.
+      const index = stops.findLastIndex((stop, i) => i <= Number(saved) && stop.page === location.pathname);
+      return index < 0 ? end() : go(index);
+    }
+    if (!['/learn/', '/account/'].includes(location.pathname)) return;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session || session.user.user_metadata.tour_seen) return;
+    go(0);
+    // Kept with the login, so the tour does not return on another device.
+    const { error } = await supabase.auth.updateUser({ data: { tour_seen: true } });
+    if (error) console.warn(error);
+  }
+  if (document.documentElement.classList.contains('logged-in')) begin();
+  else sessionStorage.removeItem(key);
+</script>
+
+<style>
+  dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--ink); }
+  dialog::backdrop { background: transparent; }
+  .light { position: absolute; border-radius: 1.1rem; outline: 2px solid var(--aqua); box-shadow: 0 0 0 200vmax rgb(4 28 43 / 0.66); }
+  .card { position: absolute; width: min(25rem, calc(100% - 1.75rem)); padding: 1.4rem; border-radius: 1.25rem; background: var(--paper); }
+  :global([data-theme='dark']) .card { background: var(--wash); }
+  .top { display: flex; align-items: center; justify-content: space-between; min-height: 2.75rem; margin-top: -0.6rem; }
+  .count { color: var(--ink-soft); font-weight: 600; }
+  .top button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+  h2 { font-size: 1.4rem; }
+  h2:focus { outline: none; }
+  .text { margin-top: 0.5rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.25rem; }
+  .actions .button { padding-inline: 1rem; }
+</style>

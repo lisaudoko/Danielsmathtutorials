@@ -1,0 +1,36 @@
+---
+// Boxes for the courses in the learner's registered grade, on My learning and
+// Home. All start hidden. showCourseCards() in lib/courseCards.ts fills them in.
+import { courses } from '../data/courses';
+---
+<ul>
+  {courses.map((course) => (
+    <li data-course={course.slug} hidden>
+      <a href={`/lessons/${course.slug}/`}>
+        <span class="top">
+          <span class="name">{course.name}</span>
+          <span class="average" hidden><strong></strong> quiz average</span>
+        </span>
+        <span class="about">{course.about}</span>
+        <progress max="1" value="0" aria-hidden="true"></progress>
+        <span class="count"></span>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  ul { display: grid; gap: 1rem; margin: 1rem 0 1.25rem; padding: 0; list-style: none; }
+  a { display: grid; gap: 0.7rem; height: 100%; align-content: start; padding: 1.4rem; border: 1px solid var(--rule); border-radius: 1.25rem; background: var(--paper); color: var(--ink); text-decoration: none; }
+  a:hover { border-color: var(--accent); background: var(--tint); }
+  .top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; }
+  .name { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.015em; }
+  .average { color: var(--ink-soft); }
+  .average strong { color: var(--green); font-size: 1.35rem; }
+  .about { margin-top: -0.4rem; }
+  .count { color: var(--ink-soft); }
+  progress { width: 100%; height: 0.75rem; overflow: hidden; border: 0; border-radius: 99rem; background: var(--wash); appearance: none; }
+  progress::-webkit-progress-bar { background: var(--wash); }
+  progress::-webkit-progress-value { border-radius: 99rem; background: var(--green); }
+  progress::-moz-progress-bar { border-radius: 99rem; background: var(--green); }
+</style>

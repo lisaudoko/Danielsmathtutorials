@@ -1,6 +1,12 @@
 ---
 import { business } from '../data/business';
+import ShardCount from './ShardCount.astro';
 import ThemeToggle from './ThemeToggle.astro';
+
+interface Props {
+  shards?: boolean;
+}
+const { shards } = Astro.props;
 
 const links = [
   { href: '/lessons/', label: 'Lessons' },
@@ -26,6 +32,7 @@ const path = Astro.url.pathname;
       <a href="/account/" data-logged-in aria-current={path === '/account/' ? 'page' : undefined}>My account</a>
     </nav>
     <a class="button" href="/signup/" data-logged-out>Sign up</a>
+    {shards && <ShardCount />}
     <ThemeToggle />
     <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="main-nav" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>

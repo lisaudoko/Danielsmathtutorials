@@ -44,9 +44,22 @@ Calculus 2 (`calculus-2`) was built the same way: 9 units and an extension, 57 l
 - `CoursePath.astro` draws a course as a stream of cards. Lessons open in any order. The first unfinished one is marked, to steer students into order.
 - `/learn/` is the dashboard. It shows only the courses in the grade the student registered in, and points to their next lesson. All other grades stay open under Courses, but do not steer students to them. The owner wants them to learn at their own level first.
 - People choose a grade at sign-up and can change it on My account. A chosen grade stays for 30 days, enforced by a trigger in `schema.sql`. The owner may change this rule later. Adding and deleting students is switched off in the database until the site offers it, and must not become a way around the rule.
+- `CourseCards.astro` is the course box on My learning and, for logged-in people, on Home. It shows a few words about the course (`about` in `courses.ts`), lessons finished, and the quiz average: the best score of each finished quiz, right answers out of all questions. New courses need a short `about`.
 - `SideMenu.astro` is the menu for logged-in people. Add an item only when its page works.
 - A lesson is finished once all its quiz questions are answered, whatever the score. `site/src/lib/progress.ts` saves it.
-- **Owner's plan for later:** finishing units earns tokens for AI help, quizzes, and worksheets. Every grade stays open, but only the registered grade earns. Award tokens in the database, never in the browser: the browser sends the scores saved today, so a person could fake them.
+- **Owner's plan for later:** besides shards, finishing units earns tokens for AI help, quizzes, and worksheets. Every grade stays open, but only the registered grade earns. Award tokens in the database, never in the browser. Quiz scores are already worked out there.
+
+**Shards** limit quizzes on the Free plan. The owner's rules:
+- A student holds up to 10. A new account starts with 10.
+- Each question missed uses 1. The second try on it is free. A right answer costs nothing.
+- 3 come back every hour, counted from when a full set is first broken into. They carry over between days but never pass 10.
+- A unit whose quizzes all have a perfect best score earns 1, once per unit, in any grade.
+- At 0, no new question can be answered until more arrive or the person has a paid plan. A question already under way can be finished. Reading lessons are never blocked.
+- `answer_question` and `finish_quiz` in `schema.sql` do all of this. The browser cannot write shards, answers or scores. `site/src/lib/shards.ts` calls them, `ShardCount.astro` is the counter in the top right of My learning, Courses, Plans, My account and lessons only (owner's choice; the quiz shows its own count), and `ShardPanel.astro` explains it.
+- Lesson files still contain the answers, so a technical person could look them up. That is accepted for practice quizzes.
+- **When Stripe works:** make `answer_question` skip shards for paid plans, and hide the counter for them. Until then nobody can buy a plan, so waiting is the only way to get more.
+
+**Welcome tour** (`Tour.astro`): opens once for each login, on My learning or My account, and again from My account. It can be skipped at every stop, and ends with a small mention of the paid plans. Add a stop only when its page works. Tutoring is left out until booking works.
 
 Each lesson is one file, so the explanation and its practice questions cannot disagree.
 
@@ -134,8 +147,11 @@ Free resources work without an account. Lessons need a login. Accounts also save
 |---|---|
 | `students` | `id`, `account_id`, `is_owner`, `nickname`, `age`, `age_recorded_on`, `grade`, `grade_chosen_at`, `course`, `goal`, `confidence`, `styles`, `weekly_time`, `created_at` |
 | `progress` | `student_id`, `grade`, `lesson`, `score`, `total`, `completed_at`. One row per finished lesson, with the best score |
+| `shards` | `student_id`, `amount`, `counted_from` |
+| `quiz_answers` | `student_id`, `grade`, `lesson`, `question`, `first_right`, `done`. The latest answer to each question |
+| `perfect_units` | `student_id`, `grade`, `unit`, `earned_at` |
 
-- Turn on row-level security for both tables. A parent can only reach their own children and those children's progress.
+- Turn on row-level security for every table. A parent can only reach their own children and those children's progress.
 - Deleting a parent deletes their children. Deleting a child deletes their progress.
 - Test with two parent accounts that neither can read or change the other's data.
 - **Closing an account:** My account has "Delete account". The account is locked at once by the database rules, and every device is logged out. For 14 days it can be reopened at `/restore/`, but only after logging in with a code or link from the account's email. A password alone is refused. After that an hourly job (`pg_cron`, in `schema.sql`) deletes the login, students, and progress for good.

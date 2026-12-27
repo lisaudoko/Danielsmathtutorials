@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { courses, lessonNumber } from '../src/data/courses';
 import { grades } from '../src/data/grades';
-import { courseToOpen, standing } from '../src/lib/progress';
+import { courseToOpen, quizAverage, standing } from '../src/lib/progress';
 
 describe('courses', () => {
   it.each(courses)('$name has different lesson addresses and a real grade', (course) => {
@@ -37,6 +37,27 @@ describe('standing', () => {
 
   it('has no next lesson when everything is finished', () => {
     expect(standing(course, finish(...all.map((lesson) => lesson.id))).next).toBeUndefined();
+  });
+});
+
+describe('quizAverage', () => {
+  const course = courses[0];
+  const quiz = (lesson: string, score: number, grade = course.slug) => ({ grade, lesson, score, total: 4 });
+
+  it('is empty before the first quiz, and ignores other courses', () => {
+    expect(quizAverage(course, [])).toBeNull();
+    expect(quizAverage(course, [quiz('1-1', 4, 'calculus-1'), quiz('99-1', 4)])).toBeNull();
+  });
+
+  it('averages the finished quizzes only', () => {
+    expect(quizAverage(course, [quiz('1-1', 4), quiz('1-2', 3), quiz('2-1', 4)])).toBe(92);
+    expect(quizAverage(course, [quiz('1-1', 0)])).toBe(0);
+  });
+
+  it('shows 100 only when every answer was right', () => {
+    const all = course.units.flatMap((unit) => unit.lessons.map((lesson) => ({ ...quiz(lesson.id, 4), total: 100, score: 100 })));
+    expect(quizAverage(course, all)).toBe(100);
+    expect(quizAverage(course, [{ ...all[0], score: 99 }, ...all.slice(1)])).toBe(99);
   });
 });
 

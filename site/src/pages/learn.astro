@@ -2,7 +2,7 @@
 // The learning dashboard. It only shows courses in the grade the learner is
 // registered in. Every other grade is still open to them under Courses.
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { courses } from '../data/courses';
+import CourseCards from '../components/CourseCards.astro';
 ---
 <BaseLayout title="My Learning | Daniel's Math Tutorials" description="Your courses and your next lesson." draft="Accounts are being tested and are not open to families yet." menu="learn">
   <div class="wrap narrow">
@@ -20,17 +20,7 @@ import { courses } from '../data/courses';
 
     <div id="courses" hidden>
       <h2>Your courses</h2>
-      <ul>
-        {courses.map((course) => (
-          <li data-course={course.slug} hidden>
-            <a href={`/lessons/${course.slug}/`}>
-              <span class="name">{course.name}</span>
-              <progress max="1" value="0" aria-hidden="true"></progress>
-              <span class="count"></span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <CourseCards />
     </div>
     <p id="others" hidden>Want to explore something else? <a href="/lessons/">See all grades</a></p>
   </div>
@@ -39,6 +29,7 @@ import { courses } from '../data/courses';
 <script>
   import { courses, lessonNumber } from '../data/courses';
   import { grades } from '../data/grades';
+  import { showCourseCards } from '../lib/courseCards';
   import { courseToOpen, getFinished, getLearner, standing } from '../lib/progress';
 
   const $ = <T extends HTMLElement = HTMLElement>(selector: string, from: ParentNode = document) => from.querySelector<T>(selector)!;
@@ -58,19 +49,10 @@ import { courses } from '../data/courses';
         : 'You are not registered in a grade. You can open any grade you like.';
       return;
     }
-    for (const course of own) $(`[data-course="${course.slug}"]`).hidden = false;
-    $('#courses').hidden = false;
-
     const finished = await getFinished(learner);
     status.textContent = '';
-    for (const course of own) {
-      const card = $(`[data-course="${course.slug}"]`);
-      const { done, total } = standing(course, finished);
-      const bar = $<HTMLProgressElement>('progress', card);
-      bar.max = total;
-      bar.value = done;
-      $('.count', card).textContent = `${done} of ${total} lessons finished`;
-    }
+    showCourseCards(own, finished);
+    $('#courses').hidden = false;
 
     const course = courseToOpen(own, finished, learner.course);
     const { done, next } = standing(course, finished);
@@ -112,14 +94,5 @@ import { courses } from '../data/courses';
 
   #courses { margin-top: 2.75rem; }
   #courses h2 { font-size: 1.5rem; }
-  ul { display: grid; gap: 1rem; margin: 1rem 0 1.25rem; padding: 0; list-style: none; }
-  li a { display: grid; gap: 0.7rem; height: 100%; align-content: start; padding: 1.4rem; border: 1px solid var(--rule); border-radius: 1.25rem; color: var(--ink); text-decoration: none; }
-  li a:hover { border-color: var(--accent); background: var(--tint); }
-  .name { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.015em; }
-  .count { color: var(--ink-soft); }
-  progress { width: 100%; height: 0.75rem; overflow: hidden; border: 0; border-radius: 99rem; background: var(--wash); appearance: none; }
-  progress::-webkit-progress-bar { background: var(--wash); }
-  progress::-webkit-progress-value { border-radius: 99rem; background: var(--green); }
-  progress::-moz-progress-bar { border-radius: 99rem; background: var(--green); }
   #others { margin-top: 1.5rem; }
 </style>

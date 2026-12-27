@@ -168,28 +168,210 @@ create table if not exists public.progress (
 );
 alter table public.progress enable row level security;
 revoke all on public.progress from anon, authenticated;
-grant select, insert, update, delete on public.progress to authenticated;
+-- People can read progress. Only finish_quiz below writes it, so scores are real.
+grant select on public.progress to authenticated;
 drop policy if exists "People manage their own students' progress" on public.progress;
-create policy "People manage their own students' progress"
-  on public.progress for all to authenticated
-  using (exists (select 1 from public.students s where s.id = student_id and s.account_id = (select auth.uid())))
-  with check (exists (select 1 from public.students s where s.id = student_id and s.account_id = (select auth.uid())));
+drop policy if exists "People see their own students' progress" on public.progress;
+create policy "People see their own students' progress"
+  on public.progress for select to authenticated
+  using (exists (select 1 from public.students s where s.id = student_id and s.account_id = (select auth.uid())));
 
--- Saves a finished lesson. Doing it again keeps the better score and the first
--- date. It runs as the person calling it, so the rule above still applies.
-create or replace function public.finish_lesson(p_student uuid, p_grade text, p_lesson text, p_score int, p_total int)
-returns void
-language sql
-security invoker
+-- Shards limit quizzes on the Free plan. A student holds up to 10, loses 1 for
+-- each question missed, and gets 3 back every hour. A unit with every quiz perfect
+-- earns 1, once. Only the functions below can read or change these three tables.
+create table if not exists public.shards (
+  student_id uuid primary key references public.students (id) on delete cascade,
+  amount smallint not null default 10 check (amount between 0 and 10),
+  -- The hourly refill is counted from here.
+  counted_from timestamptz not null default now()
+);
+create table if not exists public.quiz_answers (
+  student_id uuid not null references public.students (id) on delete cascade,
+  grade text not null,
+  lesson text not null,
+  question smallint not null,
+  first_right boolean not null,
+  done boolean not null,
+  primary key (student_id, grade, lesson, question),
+  foreign key (grade, lesson) references public.lessons (grade, id)
+);
+create table if not exists public.perfect_units (
+  student_id uuid not null references public.students (id) on delete cascade,
+  grade text not null,
+  unit text not null,
+  earned_at timestamptz not null default now(),
+  primary key (student_id, grade, unit)
+);
+alter table public.shards enable row level security;
+alter table public.quiz_answers enable row level security;
+alter table public.perfect_units enable row level security;
+revoke all on public.shards, public.quiz_answers, public.perfect_units from anon, authenticated;
+
+create or replace function public.my_learner()
+returns uuid
+language plpgsql
+stable
+security definer
 set search_path = ''
 as $$
+declare
+  learner uuid;
+begin
+  select id into learner from public.students
+  where account_id = auth.uid() and public.account_is_open()
+  order by created_at limit 1;
+  if learner is null then
+    raise exception 'no_learner';
+  end if;
+  return learner;
+end;
+$$;
+
+-- Adds the shards due since the last count. Also locks the row, so two answers
+-- sent at once are handled one after the other.
+create or replace function public.count_shards(p_student uuid)
+returns public.shards
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  mine public.shards;
+  hours int;
+begin
+  insert into public.shards (student_id) values (p_student) on conflict (student_id) do nothing;
+  select * into mine from public.shards where student_id = p_student for update;
+  hours := floor(extract(epoch from now() - mine.counted_from) / 3600);
+  if hours > 0 then
+    update public.shards
+    set amount = least(10, mine.amount + 3 * hours), counted_from = mine.counted_from + make_interval(hours => hours)
+    where student_id = p_student
+    returning * into mine;
+  end if;
+  return mine;
+end;
+$$;
+
+-- What the website shows: the amount, and the seconds until more arrive.
+create or replace function public.shard_report(mine public.shards)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'amount', mine.amount,
+    'next_in', case when mine.amount < 10 then ceil(extract(epoch from mine.counted_from + interval '1 hour' - now())) end
+  );
+$$;
+
+create or replace function public.my_shards()
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+  select public.shard_report(public.count_shards(public.my_learner()));
+$$;
+
+-- Marks one quiz answer. The first miss on a question costs a shard and allows a
+-- second try, which costs nothing. After that the question is done, and answering
+-- it again starts it over. With no shards left, no new question can be answered.
+create or replace function public.answer_question(p_grade text, p_lesson text, p_question int, p_choice int)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  learner uuid := public.my_learner();
+  mine public.shards := public.count_shards(learner);
+  correct int;
+  second_try boolean;
+  is_right boolean;
+begin
+  select (content -> 'checks' -> p_question ->> 'answer')::int into correct
+  from public.lessons where grade = p_grade and id = p_lesson;
+  if correct is null or p_question < 0 or p_choice is null then
+    raise exception 'no_such_question';
+  end if;
+  second_try := exists (
+    select 1 from public.quiz_answers a
+    where a.student_id = learner and a.grade = p_grade and a.lesson = p_lesson and a.question = p_question and not a.done
+  );
+  if mine.amount = 0 and not second_try then
+    return jsonb_build_object('out', true, 'shards', public.shard_report(mine));
+  end if;
+  is_right := p_choice = correct;
+  if not is_right and not second_try then
+    update public.shards
+    -- The hour starts when a full set is first broken into.
+    set amount = mine.amount - 1, counted_from = case when mine.amount = 10 then now() else mine.counted_from end
+    where student_id = learner
+    returning * into mine;
+  end if;
+  insert into public.quiz_answers as a (student_id, grade, lesson, question, first_right, done)
+  values (learner, p_grade, p_lesson, p_question, is_right and not second_try, is_right or second_try)
+  on conflict (student_id, grade, lesson, question) do update
+  set first_right = excluded.first_right, done = excluded.done;
+  return jsonb_build_object(
+    'out', false, 'right', is_right, 'done', is_right or second_try,
+    'first_try', is_right and not second_try, 'shards', public.shard_report(mine)
+  );
+end;
+$$;
+
+-- Saves a finished quiz, scored from the answers above. Doing it again keeps the
+-- better score and the first date. The unit is the part of the lesson's id before
+-- the dash, so 4-2 is in unit 4 and e-1 is in the extension.
+drop function if exists public.finish_lesson(uuid, text, text, int, int);
+create or replace function public.finish_quiz(p_grade text, p_lesson text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  learner uuid := public.my_learner();
+  mine public.shards := public.count_shards(learner);
+  this_unit text := split_part(p_lesson, '-', 1);
+  questions int;
+  answered int;
+  points int;
+  earned boolean := false;
+begin
+  select jsonb_array_length(content -> 'checks') into questions
+  from public.lessons where grade = p_grade and id = p_lesson;
+  select count(*) filter (where a.done), count(*) filter (where a.first_right) into answered, points
+  from public.quiz_answers a
+  where a.student_id = learner and a.grade = p_grade and a.lesson = p_lesson and a.question < questions;
+  if questions is null or answered < questions then
+    raise exception 'not_finished';
+  end if;
+
   insert into public.progress (student_id, grade, lesson, score, total)
-  values (p_student, p_grade, p_lesson, p_score, p_total)
+  values (learner, p_grade, p_lesson, points, questions)
   on conflict (student_id, grade, lesson) do update
   set score = least(greatest(public.progress.score, excluded.score), excluded.total), total = excluded.total;
+
+  if not exists (
+    select 1 from public.lessons l
+    left join public.progress p on p.student_id = learner and p.grade = l.grade and p.lesson = l.id
+    where l.grade = p_grade and split_part(l.id, '-', 1) = this_unit and (p.score is null or p.score < p.total)
+  ) then
+    insert into public.perfect_units (student_id, grade, unit) values (learner, p_grade, this_unit)
+    on conflict (student_id, grade, unit) do nothing;
+    earned := found;
+  end if;
+  if earned then
+    update public.shards set amount = least(10, mine.amount + 1) where student_id = learner returning * into mine;
+  end if;
+  return jsonb_build_object('score', points, 'total', questions, 'perfect_unit', earned, 'shards', public.shard_report(mine));
+end;
 $$;
-revoke all on function public.finish_lesson(uuid, text, text, int, int) from public, anon;
-grant execute on function public.finish_lesson(uuid, text, text, int, int) to authenticated;
+revoke all on function public.my_learner(), public.count_shards(uuid), public.shard_report(public.shards), public.my_shards(),
+  public.answer_question(text, text, int, int), public.finish_quiz(text, text) from public, anon, authenticated;
+grant execute on function public.my_shards(), public.answer_question(text, text, int, int), public.finish_quiz(text, text) to authenticated;
 
 -- Saves the sign-up answers with the new account, then removes the copy that
 -- arrived with the sign-up so a child's details are stored in one place only.

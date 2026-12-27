@@ -36,9 +36,11 @@ img { display: block; max-width: 100%; height: auto; }
   .logged-in .with-menu > header { display: none; }
   .logged-in .with-menu .frame { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); }
   .menu-closed.logged-in .with-menu .frame { grid-template-columns: 4.75rem minmax(0, 1fr); }
-  .logged-in .with-menu main { padding-top: 2rem; }
+  .logged-in .with-menu main { padding-top: 1rem; }
+  .corner { display: flex; justify-content: end; padding: 0 1.5rem 1rem; }
 }
 @media (max-width: 61.99rem) {
+  .corner { display: none; }
   .logged-in .with-menu { padding-bottom: 4.6rem; }
 }
 

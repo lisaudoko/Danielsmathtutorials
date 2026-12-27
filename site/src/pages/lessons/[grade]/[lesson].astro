@@ -23,6 +23,7 @@ const number = lessonNumber(lesson.id);
   title={`${lesson.title} | ${course.name} | Daniel's Math Tutorials`}
   description={`${course.name} math lesson ${number}. ${lesson.goal}`}
   draft="Accounts are being tested and are not open to families yet."
+  shards
 >
   <div class="wrap narrow">
     <a class="back" href={`/lessons/${course.slug}/`}>Back to {course.name}</a>

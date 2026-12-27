@@ -21,6 +21,8 @@ export interface Course {
   name: string;
   /** The grade in grades.ts it belongs to, matched with the grade chosen at sign-up. */
   grade: string;
+  /** A few words on what it covers, for the course boxes. */
+  about: string;
   units: Unit[];
 }
 
@@ -264,7 +266,7 @@ const calculus2 = [
 ];
 
 export const courses: Course[] = [
-  { slug: 'grade-3', name: 'Grade 3', grade: 'grade-3', units: grade3 },
-  { slug: 'calculus-1', name: 'Calculus 1', grade: 'college', units: calculus1 },
-  { slug: 'calculus-2', name: 'Calculus 2', grade: 'college', units: calculus2 },
+  { slug: 'grade-3', name: 'Grade 3', grade: 'grade-3', about: 'Multiplication, division, fractions and shapes.', units: grade3 },
+  { slug: 'calculus-1', name: 'Calculus 1', grade: 'college', about: 'Limits, derivatives and an introduction to integrals.', units: calculus1 },
+  { slug: 'calculus-2', name: 'Calculus 2', grade: 'college', about: 'Integration, series and polar curves.', units: calculus2 },
 ];

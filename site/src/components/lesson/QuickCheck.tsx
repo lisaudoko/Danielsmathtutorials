@@ -1,49 +1,65 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import type { Check } from '../../lib/lessons';
+import { answerQuestion } from '../../lib/shards';
 import MathText from './MathText';
 
 interface Props {
   check: Check;
-  number: number;
+  grade: string;
+  lesson: string;
+  /** Position in the quiz, counting from 0. */
+  index: number;
+  /** No shards are left. Hides the question unless it is already under way. */
+  out: boolean;
   /** Called once, when the question is finished. */
   onDone: (firstTry: boolean) => void;
 }
 
-export default function QuickCheck({ check, number, onDone }: Props) {
+export default function QuickCheck({ check, grade, lesson, index, out, onDone }: Props) {
   const name = useId();
   const [picked, setPicked] = useState<number | null>(null);
   const [misses, setMisses] = useState<number[]>([]);
   const [result, setResult] = useState<'correct' | 'shown' | null>(null);
   const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  function submit(event: SubmitEvent) {
+  async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (result) return;
-    if (picked === null) {
-      setMessage('Choose an answer first.');
-    } else if (picked === check.answer) {
-      setResult('correct');
-      setMessage(`Correct. ${check.solution}`);
-      onDone(misses.length === 0);
-    } else if (misses.length === 0) {
-      setMisses([picked]);
-      setMessage(`Not quite. ${check.hints[picked]}`);
-      setPicked(null);
-    } else {
-      setMisses([...misses, picked]);
-      setResult('shown');
-      setMessage(`Here is how it works. ${check.solution}`);
-      onDone(false);
+    if (result || busy) return;
+    if (picked === null) return setMessage('Choose an answer first.');
+    setBusy(true);
+    try {
+      const marked = await answerQuestion(grade, lesson, index, picked, check, misses.length > 0);
+      if (marked.out) {
+        setMessage('');
+      } else if (marked.right) {
+        setResult('correct');
+        setMessage(`Correct. ${check.solution}`);
+        onDone(marked.firstTry);
+      } else if (marked.done) {
+        setMisses([...misses, picked]);
+        setResult('shown');
+        setMessage(`Here is how it works. ${check.solution}`);
+        onDone(false);
+      } else {
+        setMisses([picked]);
+        setMessage(`Not quite. ${check.hints[picked]}`);
+        setPicked(null);
+      }
+    } catch (error) {
+      console.warn(error);
+      setMessage('Your answer could not be checked. Please try again.');
     }
+    setBusy(false);
   }
 
   const tone = result === 'correct' ? 'right' : misses.length > 0 && !result ? 'wrong' : '';
 
   return (
-    <form className="check" onSubmit={submit}>
+    <form className="check" onSubmit={submit} hidden={out && !result && misses.length === 0}>
       <fieldset>
         <legend>
-          <span className="label">Question {number}</span>
+          <span className="label">Question {index + 1}</span>
           <MathText text={check.question} />
         </legend>
         <div className="options">
@@ -56,7 +72,7 @@ export default function QuickCheck({ check, number, onDone }: Props) {
                   name={name}
                   checked={picked === i}
                   disabled={result !== null || misses.includes(i)}
-                  onChange={() => setPicked(i)}
+                  onChange={() => { if (!busy) setPicked(i); }}
                 />
                 <span className="letter" aria-hidden="true">{'ABCD'[i]}</span>
                 <span><MathText text={option} /></span>
@@ -66,8 +82,9 @@ export default function QuickCheck({ check, number, onDone }: Props) {
           })}
         </div>
       </fieldset>
-      {!result && <button className="button" type="submit">Check answer</button>}
+      {!result && <button className="button" type="submit" aria-disabled={busy}>{busy ? 'Checking...' : 'Check answer'}</button>}
       <p className={`feedback ${tone}`} role="status"><MathText text={message} /></p>
+      {misses.length === 1 && !result && <p className="used"><img src="/shard.svg" alt="" width="20" height="20" /> 1 shard used</p>}
     </form>
   );
 }

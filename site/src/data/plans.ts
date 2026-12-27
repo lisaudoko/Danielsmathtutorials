@@ -2,7 +2,8 @@
 // this file only. When Stripe is connected, its prices must match these exactly.
 //
 // The owner decided that Free includes every reading lesson and its quiz, and
-// that videos and tutoring features are paid. PLACEHOLDERS: everything else.
+// that videos and tutoring features are paid. Free quizzes use shards, and paid
+// plans have no shard limit. PLACEHOLDERS: everything else.
 export type PlanId = 'free' | 'pro' | 'premium';
 
 export interface Plan {
@@ -22,7 +23,7 @@ export const plans: Plan[] = [
     summary: 'Read every lesson and test yourself.',
     price: null,
     action: 'Sign up free',
-    features: ['All reading lessons', 'A quiz at the end of every lesson', 'A selection of worksheets', 'Saved progress'],
+    features: ['All reading lessons', 'A quiz at the end of every lesson', 'Up to 10 quiz shards, with 3 back every hour', 'A selection of worksheets', 'Saved progress'],
   },
   {
     id: 'pro',
@@ -30,7 +31,7 @@ export const plans: Plan[] = [
     summary: 'Video lessons and extra practice to learn on your own.',
     price: { monthly: 999, yearly: 9999 },
     action: 'Choose Pro',
-    features: ['Everything in Free', 'All video lessons', 'Extra practice sets with worked solutions', 'Every worksheet and answer key', 'Progress reports'],
+    features: ['Everything in Free', 'Quizzes with no shard limit', 'All video lessons', 'Extra practice sets with worked solutions', 'Every worksheet and answer key', 'Progress reports'],
   },
   {
     id: 'premium',

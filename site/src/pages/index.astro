@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import CourseCards from '../components/CourseCards.astro';
 import Values from '../components/Values.astro';
 import PlanCards from '../components/PlanCards.astro';
 import Waves from '../components/Waves.astro';
@@ -29,6 +30,11 @@ import { stages } from '../data/grades';
     </div>
     <Waves colors={['#0a4f6b', '#0e7f8c', '#8fdcd8', 'var(--paper)']} />
   </div>
+
+  <section class="band wrap" id="courses" aria-labelledby="courses-title" data-logged-in hidden>
+    <h2 id="courses-title">Your courses</h2>
+    <CourseCards />
+  </section>
 
   <section class="band wrap" aria-labelledby="levels-title">
     <h2 id="levels-title">Math for every level</h2>
@@ -59,6 +65,22 @@ import { stages } from '../data/grades';
   </section>
 </BaseLayout>
 
+<script>
+  import { courses } from '../data/courses';
+  import { showCourseCards } from '../lib/courseCards';
+  import { getFinished, getLearner } from '../lib/progress';
+
+  // Logged-in people see their own courses first. If this fails, the rest of the page still works.
+  async function show() {
+    const learner = await getLearner();
+    const own = courses.filter((course) => course.grade === learner?.grade);
+    if (!learner || !own.length) return;
+    showCourseCards(own, await getFinished(learner));
+    document.querySelector<HTMLElement>('#courses')!.hidden = false;
+  }
+  if (document.documentElement.classList.contains('logged-in')) show().catch(console.warn);
+</script>
+
 <style>
   .hero { background: var(--night); color: #fff; }
   .hero .wrap { display: grid; gap: 2.5rem 4rem; align-items: center; padding-block: clamp(2.75rem, 6vw, 5.5rem) clamp(1.5rem, 3vw, 2.5rem); }
@@ -82,9 +104,10 @@ import { stages } from '../data/grades';
   .depth-2 { background: #0b6b88; color: #fff; }
   .depth-3 { background: var(--night); color: #fff; }
   .level h3 { font-size: 1.5rem; }
-  ul { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.2rem 0 0; padding: 0; list-style: none; }
-  li a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 1rem; border-radius: 99rem; background: var(--paper); color: var(--ink); font-weight: 600; text-decoration: none; }
-  li a:hover { background: var(--ink); color: var(--paper); }
+  #courses { padding-bottom: 0; }
+  .level ul { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.2rem 0 0; padding: 0; list-style: none; }
+  .level li a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 1rem; border-radius: 99rem; background: var(--paper); color: var(--ink); font-weight: 600; text-decoration: none; }
+  .level li a:hover { background: var(--ink); color: var(--paper); }
   :is(.depth-2, .depth-3) a:hover { background: var(--aqua); color: var(--night); }
   :is(.depth-2, .depth-3) a:focus-visible { outline-color: #fff; }
 

@@ -53,6 +53,8 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 - [ ] Owner reads and approves the Calculus 1 lessons
 - [x] Calculus 2 lessons built, added to Courses, sign-up and the dashboard
 - [ ] Owner runs the Calculus 2 files in `private/supabase/`, then reads and approves the lessons (Unit 4 answers first)
+- [x] Shards for Free quizzes, and the welcome tour
+- [ ] Owner runs `1-setup.sql` again, then shards are checked with a real login
 - [ ] Owner reads and approves the Grade 3 lessons
 - [ ] Lessons and worksheets, one grade at a time
 
@@ -74,5 +76,6 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 
 - [ ] Owner chooses tiers, prices, and a video host
 - [ ] Stripe Checkout, customer portal, and the function that records plans
+- [ ] Paid plans have no shard limit, checked by the database
 - [ ] Premium lesson page with a protected video
 - [ ] Every test listed under subscriptions in `features.md`

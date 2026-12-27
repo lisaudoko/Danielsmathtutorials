@@ -1,0 +1,70 @@
+---
+// Explains shards. Opens from the counter in the top right, where that is shown.
+import { mostShards, shardsPerHour } from '../lib/shards';
+---
+<div id="shard-panel" class="no-print" popover role="dialog" aria-labelledby="shard-title">
+  <div class="top">
+    <img src="/shard.svg" alt="" width="44" height="44" />
+    <div>
+      <h2 id="shard-title"></h2>
+      <p class="when"></p>
+    </div>
+  </div>
+  <ul>
+    <li>A quiz question you miss uses 1 shard.</li>
+    <li>You get {shardsPerHour} back every hour, up to {mostShards}.</li>
+    <li>Get every quiz in a unit perfect to earn 1.</li>
+  </ul>
+  <p class="plans">Pro and Premium have no shard limit. <a href="/pricing/">See plans</a></p>
+</div>
+
+<script>
+  import { loadShards, mostShards, nextShards, watchShards, type Shards } from '../lib/shards';
+
+  const panel = document.querySelector<HTMLElement>('#shard-panel')!;
+  const buttons = [...document.querySelectorAll<HTMLElement>('[data-shards]')];
+  let latest: Shards | null = null;
+
+  const describe = () => {
+    if (!latest) return;
+    panel.querySelector('h2')!.textContent = `${latest.amount} of ${mostShards} shards`;
+    panel.querySelector('.when')!.textContent = `${nextShards(latest)}.`;
+  };
+  watchShards((shards) => {
+    const lost = latest !== null && shards.amount < latest.amount;
+    latest = shards;
+    for (const button of buttons) {
+      button.hidden = false;
+      button.classList.toggle('empty', shards.amount === 0);
+      if (lost) {
+        button.classList.remove('lost');
+        void button.offsetWidth; // Lets the animation play again.
+        button.classList.add('lost');
+      }
+      button.querySelector('.amount')!.textContent = String(shards.amount);
+    }
+    describe();
+  });
+  panel.addEventListener('beforetoggle', (event) => {
+    if ((event as ToggleEvent).newState !== 'open') return;
+    describe();
+    const wide = document.documentElement.clientWidth;
+    // Two counters exist, but only one is ever visible.
+    const box = buttons.find((button) => button.offsetParent)!.getBoundingClientRect();
+    panel.style.top = `${box.bottom + scrollY + 8}px`;
+    // Lines up with the counter, but stays on a narrow screen.
+    panel.style.left = `${Math.max(Math.min(box.right, wide - 12) - Math.min(336, wide - 24), 12)}px`;
+  });
+  setInterval(describe, 15_000);
+  if (document.documentElement.classList.contains('logged-in')) loadShards().catch(console.warn);
+</script>
+
+<style>
+  #shard-panel { position: absolute; inset: auto; width: min(336px, calc(100vw - 24px)); margin: 0; padding: 1.4rem; border: 1px solid var(--rule); border-radius: 1.25rem; background: var(--paper); color: var(--ink); box-shadow: 0 1rem 2.5rem rgb(5 48 74 / 0.18); }
+  .top { display: flex; align-items: center; gap: 0.8rem; }
+  h2 { font-size: 1.35rem; }
+  .when { color: var(--ink-soft); font-size: 1rem; }
+  ul { display: grid; gap: 0.45rem; margin: 1.1rem 0; padding-left: 1.2rem; }
+  li::marker { color: var(--accent); }
+  .plans { padding-top: 1rem; border-top: 1px solid var(--rule); }
+</style>

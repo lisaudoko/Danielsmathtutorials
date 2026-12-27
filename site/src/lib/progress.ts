@@ -36,17 +36,6 @@ export async function getFinished(learner: Learner): Promise<Finished[]> {
   return data;
 }
 
-/** Saves a finished lesson and keeps the best score. False when nobody is logged in. */
-export async function saveLesson(grade: string, lesson: string, score: number, total: number): Promise<boolean> {
-  const learner = await getLearner();
-  if (!learner) return false;
-  const { error } = await supabase.rpc('finish_lesson', {
-    p_student: learner.id, p_grade: grade, p_lesson: lesson, p_score: score, p_total: total,
-  });
-  if (error) throw error;
-  return true;
-}
-
 export interface Standing {
   done: number;
   total: number;
@@ -63,6 +52,17 @@ export function standing(course: Course, finished: Pick<Finished, 'grade' | 'les
     total: lessons.length,
     next: lessons.find((lesson) => !ids.has(lesson.id)),
   };
+}
+
+/** Average of the best quiz scores so far, as a whole percent. Null before the first quiz. */
+export function quizAverage(course: Course, finished: Finished[]): number | null {
+  const ids = new Set(course.units.flatMap((unit) => unit.lessons.map((lesson) => lesson.id)));
+  const own = finished.filter((item) => item.grade === course.slug && ids.has(item.lesson));
+  if (!own.length) return null;
+  const right = own.reduce((sum, item) => sum + item.score, 0);
+  const asked = own.reduce((sum, item) => sum + item.total, 0);
+  // Only a perfect record shows 100%.
+  return right === asked ? 100 : Math.min(Math.round((right / asked) * 100), 99);
 }
 
 /**

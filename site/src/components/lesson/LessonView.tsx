@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadLesson, type Lesson } from '../../lib/lessons';
-import { saveLesson } from '../../lib/progress';
+import { finishQuiz, loadShards, mostShards, nextShards, watchShards, type Shards } from '../../lib/shards';
 import type { CalculatorKind } from '../../data/grades';
 import Calculator from './Calculator';
 import MathText, { plain } from './MathText';
@@ -68,6 +68,24 @@ function Locked({ next }: { next: string }) {
   );
 }
 
+function OutOfShards({ shards }: { shards: Shards }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <section className="out" role="status">
+      <img src="/shard.svg" alt="" width="52" height="52" />
+      <div>
+        <h3>You are out of shards</h3>
+        <p>{nextShards(shards)}. Your quiz will carry on from here, and you can keep reading any lesson while you wait.</p>
+        <p>Pro and Premium have no shard limit. <a href="/pricing/">See plans</a></p>
+      </div>
+    </section>
+  );
+}
+
 function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
   const titles = [
     'Key ideas',
@@ -81,6 +99,8 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
   const [results, setResults] = useState<Record<number, boolean>>({});
   const [round, setRound] = useState(0);
   const [saving, setSaving] = useState<'' | 'saving' | 'saved' | 'failed'>('');
+  const [perfectUnit, setPerfectUnit] = useState(false);
+  const [shards, setShards] = useState<Shards | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const practice = lesson.examples.length + 1;
   const total = lesson.checks.length;
@@ -97,11 +117,20 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
     return () => removeEventListener('hashchange', change);
   }, []);
 
+  useEffect(() => {
+    loadShards().catch(console.warn);
+    return watchShards(setShards);
+  }, []);
+
   // The lesson counts as finished once every quiz question is answered.
   const finished = answered === total;
+  const out = shards?.amount === 0;
   function save() {
     setSaving('saving');
-    saveLesson(grade, id, score, total).then((saved) => setSaving(saved ? 'saved' : ''), () => setSaving('failed'));
+    finishQuiz(grade, id).then(
+      (perfect) => { setPerfectUnit(perfect); setSaving('saved'); },
+      () => setSaving('failed'),
+    );
   }
   useEffect(() => { if (finished) save(); }, [finished]);
 
@@ -161,24 +190,30 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
 
       {/* Stays on the page while hidden, so answers are kept when someone looks back. */}
       <div hidden={page !== practice}>
-        <p className="lead">Choose an answer for each question. If you miss, you get a hint and another try.</p>
+        <p className="lead">Choose an answer for each question. If you miss, you use 1 shard, then get a hint and another try.</p>
+        {shards && <p className="left"><img src="/shard.svg" alt="" width="22" height="22" /> {shards.amount} of {mostShards} shards left</p>}
         {lesson.checks.map((check, i) => (
           <QuickCheck
             key={`${round}-${i}`}
             check={check}
-            number={i + 1}
+            grade={grade}
+            lesson={id}
+            index={i}
+            out={out}
             onDone={(firstTry) => setResults((previous) => ({ ...previous, [i]: firstTry }))}
           />
         ))}
+        {out && !finished && <OutOfShards shards={shards} />}
         <p className="score" role="status">{finished && `You got ${score} of ${total} right on the first try.`}</p>
         <p className="saved" role="status">
           {saving === 'saving' && 'Saving...'}
           {saving === 'saved' && 'Lesson finished and saved.'}
+          {saving === 'saved' && perfectUnit && ` Every quiz in this unit is perfect. ${shards?.amount === mostShards ? 'Your shards are full.' : 'You earned 1 shard.'}`}
           {saving === 'failed' && <>Your result could not be saved. <button type="button" onClick={save}>Try again</button></>}
         </p>
         {finished && (
           <div className="after">
-            <button className="button quiet" type="button" onClick={() => { setResults({}); setRound(round + 1); top.current?.scrollIntoView(); }}>
+            <button className="button quiet" type="button" onClick={() => { setResults({}); setSaving(''); setRound(round + 1); top.current?.scrollIntoView(); }}>
               Try the quiz again
             </button>
             <a className="button quiet" href="/book/" data-upgrade="tutor">Get help from a tutor</a>

@@ -11,7 +11,8 @@ import { grades } from '../data/grades';
       <div id="students"></div>
       <div class="actions">
         <a class="button" href="/learn/">Go to my learning</a>
-        <button class="button quiet" type="button">Log out</button>
+        <button class="button quiet" type="button" data-tour>Take the tour</button>
+        <button class="button quiet" type="button" data-log-out>Log out</button>
       </div>
       <section class="delete" hidden>
         <h2>Delete account</h2>
@@ -191,7 +192,7 @@ import { grades } from '../data/grades';
   // Offer this only when the database can do it.
   closedUntil().then((date) => { offer.hidden = date === undefined; });
 
-  account.querySelector('.actions button')!.addEventListener('click', async () => {
+  account.querySelector('[data-log-out]')!.addEventListener('click', async () => {
     await supabase.auth.signOut({ scope: 'local' });
     location.assign('/');
   });
