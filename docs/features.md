@@ -21,7 +21,21 @@ Use a Cal.com booking page embedded in `/book/`, with the owner's Stripe account
 
 ## Lessons and practice
 
-Each lesson is one file. The page, practice questions, and worksheet all come from it, so they cannot disagree.
+**Members-only lessons.** The owner wants lessons to open only for logged-in people.
+- The website and its GitHub repository are both public. Lesson content must never be in either one.
+- Content is kept in `private/lessons/<grade>/<unit>-<lesson>.json`, which Git ignores. The local preview reads it through `site/astro.config.mjs`.
+- `site/src/data/units.ts` holds the public outline: unit titles, lesson titles, and goals. Every lesson listed there gets a page, so list one only when its content is ready.
+- Mark sign-up and log-in links with `data-logged-out` and member links with `data-logged-in`. `BaseLayout` and `global.css` hide the wrong ones. This only tidies the page. It protects nothing.
+- `site/src/lib/lessons.ts` is the one place that fetches a lesson. It reads the `lessons` table in Supabase, which only logged-in people can read. In the preview, add `?view=draft` to a lesson address to see the private file before it is uploaded.
+- `npm run lessons` turns the private files into `private/supabase-setup.sql`. The owner pastes that into Supabase's SQL editor. Run it again after changing any lesson.
+- **Owner's decision:** every account, including Free, opens all reading lessons and their quizzes. Videos and tutoring features are for Pro and Premium only.
+- Never put a video link in a lesson file, because Free accounts can read the whole file. Paid videos need their own table with its own rule.
+- Until the setup script is run, the local preview shows logged-in people the private files instead.
+- Never commit the owner's workbooks, tutor manuals, or slides. The tutor manuals are marked not for students.
+
+The Grade 3 lessons come from the owner's own course: 8 units and 45 lessons. Each slide deck has the lesson and, in its notes, a video script that explains every wrong answer.
+
+Each lesson is one file, so the explanation and its practice questions cannot disagree.
 
 **Question types for launch**
 - `choice`: pick one of up to four answers
@@ -65,6 +79,8 @@ The sign-up form is `SignupForm.astro`, and its choices are in `site/src/data/pr
 - Stripe tells a Supabase function about each payment. That function, and nothing else, records which plan a person has.
 - Tutoring sessions are paid for separately through Cal.com.
 
+**Video and tutor buttons:** add `data-upgrade="video"` or `data-upgrade="tutor"` to a link. People without the right plan get `UpgradeDialog.astro`, which offers the plans page. Others follow the link. They are on the first page of a lesson (video), after its quiz (tutor), and on grade pages with lessons. The owner does not want them on My account. When videos exist, change the video links from `/pricing/` to the video. When Stripe works, make `currentPlan()` in `plans.ts` return the real plan.
+
 **Rules that keep premium content private**
 - The website is made of public files, so hiding a premium video with code on the page does not protect it. Never put premium video links, lesson text, or answers in the built site.
 - Store premium material in Supabase and return it only after the server checks the person's plan.
@@ -80,7 +96,7 @@ The sign-up form is `SignupForm.astro`, and its choices are in `site/src/data/pr
 
 ## Accounts and progress
 
-Free lessons and worksheets work without an account. Accounts save progress and unlock paid plans.
+Free resources work without an account. Lessons need a login. Accounts also save progress and unlock paid plans.
 
 **Who owns an account:** adults, including college students, have their own. For anyone younger, a parent owns the account under the rules below. The minimum age for a student's own account needs the owner's decision and the adviser's review.
 
@@ -97,7 +113,9 @@ Free lessons and worksheets work without an account. Accounts save progress and 
 - Store the answers only after the account exists. Keep them through the Google redirect, and never put them in a web address.
 - People can change or remove every answer later on their account page.
 
-**Database tables**
+**How it is connected:** `site/src/lib/supabase.ts` holds the project address and publishable key. `supabase/schema.sql` holds the tables and access rules, and its trigger saves the sign-up answers with the new account. Accounts work in the local preview only, because `ready` in `auth.ts` is off for the built site. Supabase's built-in email is for testing. Connect a proper email service before launch.
+
+**Database tables** (`attempts` is not built yet)
 
 | Table | Columns |
 |---|---|

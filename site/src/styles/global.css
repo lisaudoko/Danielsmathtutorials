@@ -27,6 +27,9 @@ a { color: var(--accent); }
 img { display: block; max-width: 100%; height: auto; }
 [hidden] { display: none !important; }
 
+/* Mark anything only for visitors with data-logged-out, or only for members with data-logged-in. */
+.logged-in [data-logged-out], html:not(.logged-in) [data-logged-in] { display: none !important; }
+
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 .wrap { width: 100%; max-width: var(--page); margin-inline: auto; padding-inline: 1.25rem; }

@@ -4,24 +4,56 @@ import AuthShell from '../components/AuthShell.astro';
 import ProviderButtons from '../components/ProviderButtons.astro';
 import { auth } from '../data/auth';
 ---
-<BaseLayout title="Log In | Daniel's Math Tutorials" description="Log in to your account." draft="Login is switched off until accounts are connected.">
+<BaseLayout title="Log In | Daniel's Math Tutorials" description="Log in to your account." draft="Accounts are being tested and are not open to families yet.">
   <div class="wrap">
     <AuthShell heading="Welcome back" text="Log in to pick up where you left off.">
       <h1>Log in</h1>
       <p>New here? <a href="/signup/">Sign up free</a></p>
-      <form method="post">
+      <form method="post" id="login">
         <fieldset class="form" disabled={!auth.ready} aria-label="Login details">
           <ProviderButtons />
           <label>Email <input name="email" type="email" autocomplete="email" required /></label>
           <label>Password <input name="password" type="password" autocomplete="current-password" required /></label>
+          <p class="error" role="alert"></p>
           <button class="button" type="submit">Log in</button>
         </fieldset>
       </form>
+      <p><a href="/reset-password/">Forgot your password?</a></p>
     </AuthShell>
   </div>
 </BaseLayout>
 
+<script>
+  import { explain, nextPage, supabase } from '../lib/supabase';
+
+  const form = document.querySelector<HTMLFormElement>('#login')!;
+  const button = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
+  const message = form.querySelector<HTMLElement>('.error')!;
+
+  // Someone who is already logged in has no use for this page.
+  supabase.auth.getSession().then(({ data }) => { if (data.session) location.replace(nextPage()); });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    message.textContent = '';
+    button.disabled = true;
+    const { error } = await supabase.auth.signInWithPassword({
+      email: String(data.get('email')),
+      password: String(data.get('password')),
+    });
+    if (!error) {
+      location.assign(nextPage());
+      return;
+    }
+    message.textContent = explain(error);
+    button.disabled = false;
+  });
+</script>
+
 <style>
   p { margin-top: 0.5rem; color: var(--ink-soft); }
-  form { max-width: 28rem; margin-top: 1.75rem; }
+  form { max-width: 28rem; margin-block: 1.75rem 1.25rem; }
+  .error { margin: 0; color: var(--retry); font-weight: 600; }
+  .error:empty { display: none; }
 </style>

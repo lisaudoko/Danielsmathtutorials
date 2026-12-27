@@ -1,0 +1,55 @@
+---
+// Opens when someone without the right plan clicks a video or tutor button. It
+// never opens by itself. Any link becomes such a button with data-upgrade="video"
+// or data-upgrade="tutor". Its href is where people who have the plan should go.
+---
+<dialog class="no-print" id="upgrade" aria-labelledby="upgrade-title">
+  <h2 id="upgrade-title"></h2>
+  <p></p>
+  <div>
+    <a class="button" href="/pricing/">See plans</a>
+    <button class="button quiet" type="button">Not now</button>
+  </div>
+</dialog>
+
+<script>
+  import { currentPlan, type PlanId } from '../data/plans';
+
+  const offers: Record<string, { plans: PlanId[]; title: string; text: string }> = {
+    video: {
+      plans: ['pro', 'premium'],
+      title: 'Watch the lessons on video',
+      text: 'Video lessons come with Pro and Premium. Reading lessons and quizzes stay free.',
+    },
+    tutor: {
+      plans: ['premium'],
+      title: 'Get help from a tutor',
+      text: 'Tutor help comes with Premium. Reading lessons and quizzes stay free.',
+    },
+  };
+  const dialog = document.querySelector<HTMLDialogElement>('#upgrade')!;
+
+  // Listens on the whole page because lessons add their buttons later.
+  document.addEventListener('click', (event) => {
+    const link = (event.target as Element).closest<HTMLElement>('[data-upgrade]');
+    const offer = link && offers[link.dataset.upgrade!];
+    if (!offer || offer.plans.includes(currentPlan())) return;
+    event.preventDefault();
+    dialog.querySelector('h2')!.textContent = offer.title;
+    dialog.querySelector('p')!.textContent = offer.text;
+    dialog.showModal();
+  });
+  dialog.addEventListener('click', (event) => {
+    // The dialog itself is only clicked when someone clicks outside the box.
+    if (event.target === dialog || (event.target as Element).closest('button')) dialog.close();
+  });
+</script>
+
+<style>
+  dialog { width: min(30rem, calc(100vw - 2.5rem)); padding: 0; border: 0; border-radius: 1.5rem; background: #fff; color: var(--ink); }
+  dialog::backdrop { background: rgb(5 48 74 / 0.6); }
+  h2, p { padding-inline: clamp(1.5rem, 5vw, 2.25rem); }
+  h2 { padding-top: clamp(1.5rem, 5vw, 2.25rem); font-size: 1.6rem; }
+  p { margin-top: 0.75rem; color: var(--ink-soft); font-size: 1.125rem; }
+  div { display: flex; flex-wrap: wrap; gap: 0.75rem; padding: 1.5rem clamp(1.5rem, 5vw, 2.25rem) clamp(1.5rem, 5vw, 2.25rem); }
+</style>

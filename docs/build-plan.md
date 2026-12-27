@@ -33,6 +33,7 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 
 - [ ] Owner has reviewed every page, price, and policy
 - [ ] No page still has a `draft` notice. Take unfinished pages out of the menu and the build.
+- [ ] Video and tutor buttons (`data-upgrade`) are live only if those features exist and can be bought. Otherwise remove them for launch.
 - [ ] No placeholders, dead links, or invented claims
 - [ ] Sign-up prompts are live only if accounts work and every feature listed in `plans.ts` exists. Otherwise remove them for launch.
 - [ ] Titles, descriptions, sitemap, and share images present
@@ -44,8 +45,10 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 
 ## Phase 4: Lessons and practice
 
-- [ ] Lesson file rules and the practice screen
-- [ ] One complete lesson, approved by the owner before writing more
+- [x] Lesson file rules and the practice screen
+- [x] All 45 Grade 3 lessons built from the owner's slides and tested with a stand-in database
+- [ ] Owner runs `private/supabase-setup.sql`, then lessons are checked with a real login
+- [ ] Owner reads and approves the Grade 3 lessons
 - [ ] Lessons and worksheets, one grade at a time
 
 ## Phase 5: Login and accounts

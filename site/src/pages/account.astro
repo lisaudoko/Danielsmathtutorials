@@ -1,0 +1,90 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="My Account | Daniel's Math Tutorials" description="Your account." draft="Accounts are being tested and are not open to families yet.">
+  <div class="wrap narrow">
+    <h1>My account</h1>
+    <p id="status" role="status">Loading your account...</p>
+    <div id="account" hidden>
+      <p class="email"></p>
+      <div id="students"></div>
+      <div class="actions">
+        <a class="button" href="/lessons/">Go to lessons</a>
+        <button class="button quiet" type="button">Log out</button>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { grades } from '../data/grades';
+  import { supabase } from '../lib/supabase';
+
+  const status = document.querySelector<HTMLElement>('#status')!;
+  const account = document.querySelector<HTMLElement>('#account')!;
+  const students = document.querySelector<HTMLElement>('#students')!;
+
+  async function show() {
+    const linkFailed = new URLSearchParams(location.hash.slice(1)).has('error');
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      if (!linkFailed) return location.replace('/login/');
+      status.textContent = 'That link has expired or was already used. Try logging in, or sign up again.';
+      return;
+    }
+    account.querySelector('.email')!.textContent = `Logged in as ${session.user.email}`;
+    account.hidden = false;
+
+    const { data, error } = await supabase.from('students').select().order('created_at');
+    if (error) {
+      status.textContent = 'Your learning details could not be loaded. Please refresh the page to try again.';
+      return;
+    }
+    status.hidden = true;
+    for (const student of data) {
+      const section = document.createElement('section');
+      const heading = document.createElement('h2');
+      heading.textContent = student.nickname || (student.is_owner ? 'Your learning' : 'Your child');
+      const list = document.createElement('dl');
+      const details: [string, string | null][] = [
+        ['Grade', grades.find((grade) => grade.slug === student.grade)?.name ?? 'Not in school'],
+        ['Main course', student.course],
+        ['Goal', student.goal],
+        ['Math right now', student.confidence],
+        ['Ways to learn', student.styles.join(', ')],
+        ['Time each week', student.weekly_time],
+      ];
+      for (const [label, value] of details) {
+        if (!value) continue;
+        const row = document.createElement('div');
+        const term = document.createElement('dt');
+        const description = document.createElement('dd');
+        term.textContent = label;
+        description.textContent = value;
+        row.append(term, description);
+        list.append(row);
+      }
+      section.append(heading, list);
+      students.append(section);
+    }
+  }
+
+  account.querySelector('button')!.addEventListener('click', async () => {
+    await supabase.auth.signOut({ scope: 'local' });
+    location.assign('/');
+  });
+  show();
+</script>
+
+<style>
+  .narrow { max-width: 54rem; }
+  #status, .email { margin-top: 0.75rem; color: var(--ink-soft); font-size: 1.125rem; }
+  #students { display: grid; gap: 1.25rem; margin-top: 2rem; }
+  #students :global(section) { padding: clamp(1.4rem, 3.5vw, 2.25rem); border-radius: 1.5rem; background: var(--tint); }
+  #students :global(h2) { font-size: 1.5rem; }
+  #students :global(dl) { display: grid; gap: 1.1rem 2rem; margin: 1.25rem 0 0; }
+  #students :global(dt) { color: var(--ink-soft); }
+  #students :global(dd) { margin: 0; font-weight: 600; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+  @media (min-width: 40rem) { #students :global(dl) { grid-template-columns: 1fr 1fr; } }
+</style>

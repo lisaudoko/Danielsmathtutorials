@@ -2,7 +2,7 @@
 import { business } from '../data/business';
 const groups = [
   { title: 'Learn', links: [['/lessons/', 'Lessons by grade'], ['/resources/', 'Free resources'], ['/book/', 'Tutoring']] },
-  { title: 'Account', links: [['/signup/', 'Sign up'], ['/login/', 'Log in'], ['/pricing/', 'Plans']] },
+  { title: 'Account', links: [['/signup/', 'Sign up', 'data-logged-out'], ['/login/', 'Log in', 'data-logged-out'], ['/account/', 'My account', 'data-logged-in'], ['/pricing/', 'Plans']] },
   { title: 'Company', links: [['/about/', 'About']] },
 ];
 ---
@@ -15,7 +15,7 @@ const groups = [
     {groups.map((group) => (
       <div>
         <h2>{group.title}</h2>
-        <ul>{group.links.map(([href, label]) => <li><a href={href}>{label}</a></li>)}</ul>
+        <ul>{group.links.map(([href, label, who]) => <li {...(who && { [who]: true })}><a href={href}>{label}</a></li>)}</ul>
       </div>
     ))}
     <p class="copyright">© {new Date().getFullYear()} {business.name}</p>

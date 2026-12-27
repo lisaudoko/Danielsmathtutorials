@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import SignupPrompt from '../../components/SignupPrompt.astro';
 import { grades, type Grade } from '../../data/grades';
+import { units } from '../../data/units';
 
 export function getStaticPaths() {
   return grades.map((grade, i) => ({
@@ -16,13 +17,37 @@ interface Props {
   next?: Grade;
 }
 const { grade, previous, next } = Astro.props;
+const course = units[grade.slug];
 ---
 <BaseLayout title={`${grade.name} Math | Daniel's Math Tutorials`} description={`Math topics and tutoring for ${grade.name}.`}>
   <div class="wrap narrow">
     <a class="back" href="/lessons/">All grades</a>
     <h1>{grade.name}</h1>
 
-    <div class="panel">
+    {course && (
+      <div class="course">
+        <p class="intro">{course.length} units, {course.flatMap((unit) => unit.lessons).length} lessons.<span data-logged-out> Log in to open a lesson.</span></p>
+        {course.map((unit, i) => (
+          <section>
+            <h2><span>Unit {i + 1}</span>{unit.title}</h2>
+            <ol>
+              {unit.lessons.map((lesson) => (
+                <li>
+                  <span class="id">{lesson.id.replace('-', '.')}</span>
+                  <a href={`/lessons/${grade.slug}/${lesson.id}/`}>{lesson.title}</a>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+        <div class="extras">
+          <a class="button quiet" href="/pricing/" data-upgrade="video">Watch video lessons</a>
+          <a class="button quiet" href="/book/" data-upgrade="tutor">Get help from a tutor</a>
+        </div>
+      </div>
+    )}
+
+    {!course && <div class="panel">
       {grade.topics.length > 0 ? (
         <>
           <h2>Topics</h2>
@@ -35,7 +60,7 @@ const { grade, previous, next } = Astro.props;
         </>
       )}
       <a class="button quiet" href="/book/">Book tutoring</a>
-    </div>
+    </div>}
 
     <nav aria-label="Other grades">
       {previous && <a href={`/lessons/${previous.slug}/`}>Previous: {previous.name}</a>}
@@ -54,6 +79,15 @@ const { grade, previous, next } = Astro.props;
   li { padding-block: 0.85rem; border-bottom: 1px solid var(--rule); font-size: 1.125rem; font-weight: 500; }
   .panel p { margin-top: 0.75rem; }
   .button { margin-top: 2rem; }
+  .extras { display: flex; flex-wrap: wrap; gap: 0 0.75rem; }
+  .extras .button { margin-top: 0.75rem; }
+  .extras { margin-top: 1.75rem; }
+  .intro { margin-top: 0.75rem; color: var(--ink-soft); font-size: 1.2rem; }
+  .course section { margin-top: 2.5rem; }
+  .course h2 { font-size: 1.45rem; }
+  .course h2 span { display: block; margin-bottom: 0.2rem; color: var(--accent); font-size: 1rem; letter-spacing: 0; }
+  .course li { display: flex; gap: 0.9rem; }
+  .id { flex: none; width: 2rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
   nav { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin-top: 1.75rem; }
   nav a { padding-block: 0.6rem; font-weight: 600; }
   .next { margin-left: auto; }

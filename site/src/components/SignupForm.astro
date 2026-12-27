@@ -85,6 +85,7 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
         <p class="total" data-total={`${plan.id}-yearly`} hidden>{plan.name}: {usd(plan.price.yearly)} a year</p>
       </>
     ))}
+    <p class="hint" data-paid hidden>Payment is not connected yet, so your account will start on the Free plan.</p>
     <fieldset class="form" disabled={!auth.ready} aria-label="Your login details">
       <ProviderButtons />
       <label><span data-self="Your first name" data-child="Parent or guardian's name">Your first name</span> <input name="name" autocomplete="name" required /></label>
@@ -99,8 +100,18 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
     <button class="button" type="submit" disabled={!auth.ready}>Create account</button>
   </div>
 </form>
+<div class="done" tabindex="-1" hidden>
+  <h2>Check your email</h2>
+  <p>We sent a link to <strong></strong>. Open it to finish creating your account. Check your spam folder too.</p>
+  <p>Already have an account with that email? <a href="/login/">Log in</a> instead.</p>
+</div>
 
 <script>
+  import { explain, supabase } from '../lib/supabase';
+
+  // Someone who is already logged in has no use for this page.
+  supabase.auth.getSession().then(({ data }) => { if (data.session) location.replace('/account/'); });
+
   const form = document.querySelector<HTMLFormElement>('form[data-minimum-age]')!;
   const steps = [...form.querySelectorAll<HTMLFieldSetElement>('.step')];
   const back = form.querySelector<HTMLButtonElement>('[data-back]')!;
@@ -134,7 +145,7 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
 
   function updatePlan() {
     const plan = value('plan');
-    form.querySelector<HTMLElement>('[data-paid]')!.hidden = plan === 'free';
+    form.querySelectorAll<HTMLElement>('[data-paid]').forEach((el) => { el.hidden = plan === 'free'; });
     form.querySelectorAll<HTMLElement>('[data-total]').forEach((el) => {
       el.hidden = el.dataset.total !== `${plan}-${value('billing')}`;
     });
@@ -161,10 +172,52 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
         return;
       }
       show(current + 1);
-    } else if (!ready) {
+    } else {
       event.preventDefault();
+      if (ready) createAccount();
     }
   });
+
+  async function createAccount() {
+    const email = value('email');
+    const isOwner = value('who') === 'self';
+    error.textContent = '';
+    next.disabled = true;
+    // The database saves `student` with the new account. See supabase/schema.sql.
+    const { data, error: problem } = await supabase.auth.signUp({
+      email,
+      password: value('password'),
+      options: {
+        emailRedirectTo: `${location.origin}/account/`,
+        data: {
+          name: value('name'),
+          student: {
+            is_owner: isOwner,
+            nickname: isOwner ? value('name').slice(0, 30) : value('nickname'),
+            age: Number(value('age')),
+            grade: value('grade'),
+            course: value('course'),
+            goal: value('goal'),
+            confidence: value('confidence'),
+            styles: new FormData(form).getAll('style'),
+            weekly_time: value('time'),
+          },
+        },
+      },
+    });
+    next.disabled = false;
+    if (problem) {
+      error.textContent = explain(problem);
+    } else if (data.session) {
+      location.assign('/account/');
+    } else {
+      const done = document.querySelector<HTMLElement>('.done')!;
+      done.querySelector('strong')!.textContent = email;
+      form.hidden = true;
+      done.hidden = false;
+      done.focus();
+    }
+  }
 
   // Links such as /signup/?plan=pro&billing=yearly arrive with those already chosen.
   const wanted = new URLSearchParams(location.search);
@@ -190,6 +243,9 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
   legend { margin-bottom: 1.1rem; padding: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.015em; }
   legend:focus { outline: none; }
   .pair { display: grid; gap: 1.25rem; }
+  .done { margin-top: 2rem; }
+  .done:focus { outline: none; }
+  .done p { margin-top: 0.8rem; }
   .total { font-size: 1.125rem; font-weight: 600; }
   .group-label { display: block; margin-bottom: 0.5rem; font-weight: 600; }
 

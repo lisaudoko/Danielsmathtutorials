@@ -1,12 +1,13 @@
 ---
 // A quiet invitation at the end of a page. Use it once per page, and never as a pop-up.
+// People who are logged in do not see it.
 interface Props {
   title: string;
   text: string;
 }
 const { title, text } = Astro.props;
 ---
-<aside class="no-print">
+<aside class="no-print" data-logged-out>
   <div>
     <h2>{title}</h2>
     <p>{text}</p>

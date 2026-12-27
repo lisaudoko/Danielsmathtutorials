@@ -1,0 +1,47 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import LessonView from '../../../components/lesson/LessonView';
+import { grades } from '../../../data/grades';
+import { units } from '../../../data/units';
+
+// The page holds only the title and goal. The lesson itself is loaded after
+// login and is never written into this file.
+export function getStaticPaths() {
+  return Object.entries(units).flatMap(([slug, list]) => {
+    const lessons = list.flatMap((unit) => unit.lessons);
+    return lessons.map((lesson, i) => ({
+      params: { grade: slug, lesson: lesson.id },
+      props: { lesson, next: lessons[i + 1], grade: grades.find((grade) => grade.slug === slug)! },
+    }));
+  });
+}
+
+const { lesson, next, grade } = Astro.props;
+const number = lesson.id.replace('-', '.');
+---
+<BaseLayout
+  title={`${lesson.title} | ${grade.name} | Daniel's Math Tutorials`}
+  description={`${grade.name} math lesson ${number}. ${lesson.goal}`}
+  draft="Accounts are being tested and are not open to families yet."
+>
+  <div class="wrap narrow">
+    <a class="back" href={`/lessons/${grade.slug}/`}>All {grade.name} lessons</a>
+    <p class="number">Lesson {number}</p>
+    <h1>{lesson.title}</h1>
+    <p class="goal">{lesson.goal}</p>
+    <LessonView
+      client:load
+      grade={grade.slug}
+      id={lesson.id}
+      next={next && { href: `/lessons/${grade.slug}/${next.id}/`, title: next.title }}
+    />
+  </div>
+</BaseLayout>
+
+<style>
+  .narrow { max-width: 58rem; }
+  .back { display: inline-block; padding-block: 0.6rem; font-weight: 600; }
+  .number { margin-top: 0.75rem; color: var(--ink-soft); font-weight: 600; }
+  h1 { font-size: clamp(2rem, 1.5rem + 2vw, 2.9rem); }
+  .goal { margin-top: 0.75rem; color: var(--ink-soft); font-size: 1.2rem; }
+</style>

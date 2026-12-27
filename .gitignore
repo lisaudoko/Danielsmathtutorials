@@ -3,3 +3,6 @@ dist/
 .astro/
 .env
 .env.*
+
+# Members-only lesson content. This repository is public, so never commit it.
+/private/

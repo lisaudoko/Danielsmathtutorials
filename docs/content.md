@@ -14,38 +14,15 @@
 
 Each lesson takes about 10 to 15 minutes:
 
-1. **Goal:** one sentence, "You will be able to..."
-2. **Idea:** short explanation with a diagram where it helps
-3. **Worked example:** every step shown, with the reason for it
-4. **Common mistake:** one real error and how to spot it
-5. **Practice:** 8 questions, from basic to challenging
-6. **Worksheet:** 12 different problems
+1. **Key ideas:** an opening question, three ideas and usually a picture
+2. **Worked examples:** three pages, one example each, with every step shown
+3. **Common mistake:** one page with a real error and how to fix it
+4. **Quiz:** 4 questions, with a hint for every wrong option and a score
+5. **Recap:** the main points, then 4 paper problems with answers to reveal
 
-Example file, `src/content/lessons/grade-3/fractions.mdx`:
+Students move with Back, Next, or the numbered pages at the top.
 
-```mdx
----
-title: Fractions
-grade: grade-3
-order: 3
-goal: You will be able to name the fraction of a shape that is shaded.
-published: false
-practice:
-  - type: fraction
-    prompt: A pizza is cut into 4 equal slices. You eat 1 slice. What fraction did you eat?
-    answer: { numerator: 1, denominator: 4 }
-    hint: The bottom number is how many equal slices there are altogether.
-    solution: There are 4 equal slices and you ate 1, so you ate 1/4.
-worksheet:
-  - prompt: A ribbon is cut into 3 equal pieces. You use 2. What fraction did you use?
-    answer: 2/3
-    solution: 2 of the 3 equal pieces is 2/3.
----
-
-The explanation, worked example, and common mistake go here.
-```
-
-The build only includes lessons with `published: true`.
+The file format is described by the types in `site/src/lib/lessons.ts`. Use `private/lessons/grade-3/1-1.json` as the model. Lessons are members-only, so never put them inside `site/`. See `features.md`.
 
 ## Checking a lesson
 
@@ -57,7 +34,7 @@ The build only includes lessons with `published: true`.
 - [ ] Diagrams match the numbers and have text descriptions
 - [ ] The owner has read and approved it
 
-Claude may draft lessons, but only the owner approves changing `published` to `true`.
+Claude may draft lessons, but the owner approves each one before launch.
 
 ## Grades and topics
 

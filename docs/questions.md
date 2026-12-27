@@ -17,7 +17,7 @@ Write your answer after "Answer:". Short answers are fine. Until one is filled i
 
 **16. Which tiers do you want, what does each include, and what does each cost?** Monthly, yearly, or both? Is there a free trial?
 Default: the placeholders in `site/src/data/plans.ts`.
-Answer: Free, Pro, and Premium. Pro and Premium are monthly or yearly, in USD, through Stripe. Final prices and features are still to come.
+Answer: Free, Pro, and Premium. Pro and Premium are monthly or yearly, in USD, through Stripe. Free includes all reading lessons with the quiz at the end. Videos and tutoring features are Pro and Premium only. Final prices and other features are still to come.
 
 **17. Where are your videos now, and roughly how many are there and how long?**
 Default: no video service is chosen.
