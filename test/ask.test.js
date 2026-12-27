@@ -71,7 +71,7 @@ test('an answer streams, takes one question and logs cost but no text', async ()
   const r = await say(kid, 'How do I solve 2x = 4?');
   assert.deepEqual(r.lines.filter(l => l.delta).map(l => l.delta), ['Good ', 'question.']);
   assert.equal(r.body.text, 'Good question.');
-  assert.deepEqual(r.body.cred, { free: 4, paid: 0 });
+  assert.deepEqual(r.body.cred, { free: 4, paid: 0, premium: 0 });
   assert.match(requests[0].system, /You are Daniel's AI assistant[\s\S]*NOT Daniel/);
   assert.equal(requests[0].max_tokens, 4000);
   const [row] = await db.query('SELECT * FROM ai_calls WHERE student_id=$1', [id]);
@@ -101,7 +101,7 @@ test('a failed or refused call gives the question back', async () => {
 test('no questions left means no call; paid questions are used after free ones', async () => {
   const { kid, id } = await student();
   await db.query('UPDATE credits SET free=0, paid=1 WHERE student_id=$1', [id]);
-  assert.deepEqual((await say(kid, 'Hi')).body.cred, { free: 0, paid: 0 });
+  assert.deepEqual((await say(kid, 'Hi')).body.cred, { free: 0, paid: 0, premium: 0 });
   const r = await say(kid, 'Hi');
   assert.equal(r.status, 402);
   assert.equal(requests.length, 1);

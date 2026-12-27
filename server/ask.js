@@ -1,6 +1,7 @@
 // POST /api/ask: one question to Daniel's AI assistant, streamed back as one JSON object per line.
 const { systemPrompt, jamaicaDay } = require('./prompt');
 const { detect, HELP } = require('./safety');
+const { wallet, MONTHLY } = require('./wallet');
 
 const PER_MINUTE = 5;
 const PER_DAY = 40;
@@ -53,18 +54,19 @@ function readRequest(body) {
   return { messages: messages.map(({ role, content }) => ({ role, content })), image, subject: String(subject || '') };
 }
 
-async function balance(q, studentId) {
-  const [c] = await q.query('SELECT free, paid FROM credits WHERE student_id=$1', [studentId]);
-  return c || { free: 0, paid: 0 };
-}
+const balance = async (q, studentId) => (await wallet(q, studentId)).cred;
 
 // Gives back the question if it has not already been given back.
 async function refund(db, callId) {
   await db.tx(async t => {
-    const [call] = await t.query(`UPDATE ai_calls SET status='failed' WHERE id=$1 AND status='started' RETURNING student_id, bucket`, [callId]);
+    const [call] = await t.query(`UPDATE ai_calls SET status='failed' WHERE id=$1 AND status='started' RETURNING student_id, bucket, subscription_id`, [callId]);
     if (!call) return;
-    const column = call.bucket === 'paid' ? 'paid' : 'free';
-    await t.query(`UPDATE credits SET ${column} = ${column} + 1 WHERE student_id=$1`, [call.student_id]);
+    if (call.bucket === 'premium') {
+      await t.query(`UPDATE subscriptions SET ai_left = LEAST(ai_left + 1, $2) WHERE id=$1`, [call.subscription_id, MONTHLY.month]);
+    } else {
+      const column = call.bucket === 'paid' ? 'paid' : 'free';
+      await t.query(`UPDATE credits SET ${column} = ${column} + 1 WHERE student_id=$1`, [call.student_id]);
+    }
     await t.query(`INSERT INTO credit_log (student_id, change, reason, ref) VALUES ($1, 1, 'ai call failed', $2)`, [call.student_id, String(callId)]);
   });
 }
@@ -79,17 +81,21 @@ async function sweep(db) {
 function take(db, studentId) {
   return db.tx(async t => {
     // Locking this row makes two requests from one student wait their turn.
-    const [c] = await t.query('SELECT free, paid FROM credits WHERE student_id=$1 FOR UPDATE', [studentId]);
+    await t.query('SELECT 1 AS x FROM credits WHERE student_id=$1 FOR UPDATE', [studentId]);
+    const { cred, sub } = await wallet(t, studentId);
     const [n] = await t.query(
       `SELECT count(*) FILTER (WHERE created_at > now() - interval '1 minute')::int AS minute,
               count(*) FILTER (WHERE (created_at AT TIME ZONE 'America/Jamaica')::date = $2::date)::int AS day
          FROM ai_calls WHERE student_id=$1`, [studentId, jamaicaDay()]);
     if (n.minute >= PER_MINUTE) return { error: 'rate_limited', status: 429, text: 'That was a lot of questions at once. Wait a minute and send it again.' };
     if (n.day >= PER_DAY) return { error: 'daily_limit', status: 429, text: `You have reached ${PER_DAY} questions for today. Come back tomorrow.` };
-    if (!c || c.free + c.paid < 1) return { error: 'no_questions', status: 402, text: 'You have used all your questions.' };
-    const bucket = c.free > 0 ? 'free' : 'paid';
-    await t.query(`UPDATE credits SET ${bucket} = ${bucket} - 1 WHERE student_id=$1`, [studentId]);
-    const [call] = await t.query('INSERT INTO ai_calls (student_id, bucket) VALUES ($1,$2) RETURNING id', [studentId, bucket]);
+    if (cred.premium + cred.free + cred.paid < 1) return { error: 'no_questions', status: 402, text: 'You have used all your questions.' };
+    // This month's Premium questions first, because they do not carry over. Bought ones last.
+    const bucket = cred.premium > 0 ? 'premium' : cred.free > 0 ? 'free' : 'paid';
+    if (bucket === 'premium') await t.query('UPDATE subscriptions SET ai_left = ai_left - 1 WHERE id=$1', [sub.id]);
+    else await t.query(`UPDATE credits SET ${bucket} = ${bucket} - 1 WHERE student_id=$1`, [studentId]);
+    const [call] = await t.query('INSERT INTO ai_calls (student_id, bucket, subscription_id) VALUES ($1,$2,$3) RETURNING id',
+      [studentId, bucket, bucket === 'premium' ? sub.id : null]);
     await t.query(`INSERT INTO credit_log (student_id, change, reason, ref) VALUES ($1, -1, 'ai question', $2)`, [studentId, String(call.id)]);
     return { id: call.id };
   });

@@ -2,6 +2,9 @@ const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
 const { askHandler } = require('./ask');
+const billingRoutes = require('./billing');
+const { premiumHandler } = require('./premium');
+const { wallet } = require('./wallet');
 const FREE_QUESTIONS = require('../config/pricing.json').free.aiQuestions;
 const { hashPassword, checkPassword, newLoginCode, cleanCode, limiter } = require('./security');
 
@@ -9,7 +12,8 @@ const DAYS = 30;
 const MAX_STUDENTS = 8;
 
 function createApp({ db, mail, secret, appUrl, production = false, limitScale = 1,
-  claude = null, model = 'claude-opus-5-6', adminEmail = null }) {
+  claude = null, model = 'claude-opus-5-6', adminEmail = null,
+  stripe = null, webhookSecret = null, premiumFile = path.join(__dirname, 'premium', 'prem.js') }) {
   const app = express();
   app.disable('x-powered-by');
   if (production) app.set('trust proxy', 1);
@@ -22,6 +26,9 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
     res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
     next();
   });
+  app.post('/api/stripe/webhook', express.raw({ type: '*/*', limit: '1mb' }),
+    billingRoutes.webhook({ db, stripe, secret: webhookSecret }));
+
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (req.method === 'GET') return next();
@@ -172,9 +179,9 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   app.get('/api/me', async (req, res) => {
     const w = await session(req);
     if (!w) { clearCookies(res); return res.json({ signedIn: false }); }
-    const [cred] = w.student_id ? await db.query('SELECT free, paid FROM credits WHERE student_id=$1', [w.student_id]) : [];
+    const has = w.student_id ? await wallet(db, w.student_id) : null;
     res.json({ signedIn: true, role: w.role || 'student', studentId: w.student_id, firstName: w.first_name,
-      ai: !!(claude && w.ai_allowed), cred: w.student_id ? cred || { free: 0, paid: 0 } : null });
+      ai: !!(claude && w.ai_allowed), plan: has?.plan || 'free', cred: has?.cred || null });
   });
 
   // ---------- student profiles (parents only, and only their own) ----------
@@ -219,6 +226,14 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
     if (!s) return fail(res, 404, 'No such student.');
     res.json({ ok: true });
   });
+
+  // ---------- buying: only a parent, or a student of 18 or over, signed in with email ----------
+  const buyer = need(w => w.role === 'parent' || w.role === 'adult_student');
+  app.get('/api/plans', billingRoutes.plans);
+  app.post('/api/checkout', buyer, billingRoutes.checkout({ db, stripe, appUrl }));
+  app.get('/api/billing', buyer, billingRoutes.billing({ db }));
+  app.post('/api/billing/cancel', buyer, billingRoutes.cancel({ db, stripe }));
+  app.get('/api/premium.js', premiumHandler({ db, session, file: premiumFile }));
 
   app.post('/api/ask', student, askHandler({ db, claude, model, mail, adminEmail }));
 

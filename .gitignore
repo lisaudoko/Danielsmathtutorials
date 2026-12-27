@@ -3,3 +3,5 @@ node_modules/
 public/dump.json
 __pycache__/
 .data/
+# Paid content. Never push it to a public repository.
+server/premium/

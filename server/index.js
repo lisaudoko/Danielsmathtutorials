@@ -4,6 +4,7 @@ const { mailer } = require('./mail');
 const { createApp } = require('./app');
 const { sweep } = require('./ask');
 const Anthropic = require('@anthropic-ai/sdk');
+const Stripe = require('stripe');
 
 (async () => {
   const env = process.env;
@@ -19,7 +20,14 @@ const Anthropic = require('@anthropic-ai/sdk');
   const claude = env.ANTHROPIC_API_KEY ? new Anthropic({ timeout: 90000, maxRetries: 1 }) : null;
   if (!claude) console.log('No ANTHROPIC_API_KEY: the AI assistant is off.');
   if (claude && production && !env.ADMIN_EMAIL) throw new Error('Set ADMIN_EMAIL: safety alerts are sent there.');
+  const key = env.STRIPE_SECRET_KEY;
+  if (key && !env.STRIPE_WEBHOOK_SECRET) throw new Error('Set STRIPE_WEBHOOK_SECRET as well as STRIPE_SECRET_KEY.');
+  // Real money only when the launch checklist is done.
+  if (key?.startsWith('sk_live') && env.ALLOW_LIVE_PAYMENTS !== 'yes') throw new Error('Live Stripe key: set ALLOW_LIVE_PAYMENTS=yes once the launch checklist is complete.');
+  if (!key) console.log('No STRIPE_SECRET_KEY: payments are off.');
   const app = createApp({
+    stripe: key ? new Stripe(key) : null,
+    webhookSecret: env.STRIPE_WEBHOOK_SECRET,
     db,
     production,
     claude,

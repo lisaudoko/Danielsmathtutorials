@@ -26,7 +26,11 @@
   let me;
   const getMe = () => me ||= call('/api/me').catch(e => { me = null; throw e; });
 
-  const user = { id: async () => { const m = await getMe(); return m.studentId ? String(m.studentId) : null; } };
+  const user = {
+    id: async () => { const m = await getMe(); return m.studentId ? String(m.studentId) : null; },
+    // Plan and question counts, as the server has them.
+    account: async () => { const m = await getMe(); return { plan: m.plan || 'free', cred: m.cred }; }
+  };
   const db = {
     doc: () => ({
       get: async () => {
@@ -79,7 +83,7 @@
     }
     throw problem('failed', 'The connection dropped. Please send that again.');
   };
-  ask.limits = async () => ({ images: true, cred: (await getMe()).cred });
+  ask.limits = async () => ({ images: true });
 
   const sample = async () => (await getMe()).ai ? ask : null;
 
