@@ -1,0 +1,65 @@
+.calc-open, .calc { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 5; }
+
+.calc-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.5rem 1.15rem 0.5rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: 2rem;
+  background: var(--paper);
+  color: var(--accent);
+  box-shadow: 0 4px 16px rgb(5 48 74 / 0.18);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.calc-open:hover { background: var(--wash); }
+.calc-open svg, .calc-close svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+.calc {
+  width: 21rem;
+  max-height: calc(100dvh - 1rem);
+  overflow: auto;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: 0 12px 40px rgb(5 48 74 / 0.3);
+}
+.calc button { font: inherit; cursor: pointer; }
+
+.calc-bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 0.4rem 0.35rem 1rem; background: var(--night); color: #fff; cursor: move; touch-action: none; user-select: none; }
+.calc-bar strong { flex: 1; }
+.calc-bar :focus-visible { outline-color: var(--aqua); outline-offset: -2px; }
+.calc-angle { display: flex; border: 1px solid #9fc4d3; border-radius: 0.5rem; overflow: hidden; }
+.calc-angle button { min-height: 2rem; padding: 0 0.65rem; border: 0; background: none; color: #fff; font-size: 0.9rem; font-weight: 600; }
+.calc-angle [aria-pressed='true'] { background: var(--aqua); color: #05202d; }
+.calc-close { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; border: 0; border-radius: 0.5rem; background: none; color: #fff; }
+.calc-close:hover { background: rgb(255 255 255 / 0.14); }
+
+.calc-screen { padding: 0.6rem 0.75rem; background: var(--tint); }
+.calc-screen input { width: 100%; padding: 0.2rem 0.25rem; border: 0; background: none; color: var(--ink); font: inherit; font-size: 1.25rem; text-align: right; }
+.calc-screen input::placeholder { color: var(--ink-soft); }
+.calc-screen > div { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.4rem; }
+.calc-screen button { min-height: 2.2rem; padding: 0 0.4rem; border: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: underline; }
+.calc-screen output { min-width: 0; padding-right: 0.25rem; overflow-wrap: anywhere; text-align: right; font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+.calc-screen .failed { color: var(--retry); font-size: 1rem; }
+
+.calc-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.35rem; padding: 0.6rem; }
+.calc-keys button { min-height: 2.75rem; padding: 0; border: 1px solid transparent; border-radius: 0.5rem; background: var(--wash); color: var(--ink); font-weight: 600; touch-action: manipulation; }
+.calc-keys button:hover { background: var(--wash-strong); }
+.calc-keys .number { border-color: var(--rule); background: var(--paper); font-size: 1.15rem; }
+.calc-keys .number:hover { background: var(--wash); }
+.calc-keys .equals { background: var(--accent); color: var(--on-accent); font-size: 1.25rem; }
+.calc-keys .equals:hover { background: var(--accent-dark); }
+
+/* On a phone it fills the width, and the page gets room to scroll clear of it. */
+@media (max-width: 43.99rem) {
+  .calc { right: 0; bottom: 0; width: 100%; border-width: 1px 0 0; border-radius: var(--radius) var(--radius) 0 0; translate: none !important; }
+  .calc-bar { cursor: default; padding-block: 0.1rem; }
+  .calc-screen { padding-block: 0.25rem; }
+  .calc-keys { gap: 0.25rem; padding: 0.4rem; }
+  .calc-keys button { min-height: 2.5rem; }
+  body:has(.calc) { padding-bottom: 28rem !important; }
+}

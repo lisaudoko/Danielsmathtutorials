@@ -19,11 +19,13 @@ import { auth } from '../data/auth';
         </fieldset>
       </form>
       <p><a href="/reset-password/">Forgot your password?</a></p>
+      <p>Closed your account in the last 14 days? <a href="/restore/">Reopen it</a></p>
     </AuthShell>
   </div>
 </BaseLayout>
 
 <script>
+  import { closedUntil } from '../lib/account';
   import { explain, nextPage, supabase } from '../lib/supabase';
 
   const form = document.querySelector<HTMLFormElement>('#login')!;
@@ -43,7 +45,7 @@ import { auth } from '../data/auth';
       password: String(data.get('password')),
     });
     if (!error) {
-      location.assign(nextPage());
+      location.assign((await closedUntil()) ? '/restore/' : nextPage());
       return;
     }
     message.textContent = explain(error);

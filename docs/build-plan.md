@@ -47,7 +47,12 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 
 - [x] Lesson file rules and the practice screen
 - [x] All 45 Grade 3 lessons built from the owner's slides and tested with a stand-in database
-- [ ] Owner runs `private/supabase-setup.sql`, then lessons are checked with a real login
+- [x] Owner sets up Supabase, then lessons are checked with a real login
+- [x] Calculus 1 lessons, learning path, dashboard, and saved progress built
+- [ ] Owner runs files 1 to 3 in `private/supabase/`, then Calculus and saved progress are checked with a real login
+- [ ] Owner reads and approves the Calculus 1 lessons
+- [x] Calculus 2 lessons built, added to Courses, sign-up and the dashboard
+- [ ] Owner runs the Calculus 2 files in `private/supabase/`, then reads and approves the lessons (Unit 4 answers first)
 - [ ] Owner reads and approves the Grade 3 lessons
 - [ ] Lessons and worksheets, one grade at a time
 
@@ -56,7 +61,11 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 - [ ] Owner creates the Supabase project, with step-by-step help
 - [ ] Sign-up, log in, log out, and password reset
 - [ ] Continue with Google: owner creates the Google sign-in credentials, with step-by-step help
-- [ ] Account page, data download, and account deletion
+- [x] Account deletion with 14 days to change your mind
+- [x] Supabase sends email through the owner's Hostinger mailbox
+- [ ] Before launch: move automatic emails to a separate no-reply mailbox and raise the hourly email limit in Supabase
+- [x] Calculator in lessons from Grade 6 up
+- [ ] Data download
 - [ ] Parent-owned child profiles and saved progress
 - [ ] Two-account privacy test
 - [ ] Consent method and privacy policy reviewed by a qualified adviser

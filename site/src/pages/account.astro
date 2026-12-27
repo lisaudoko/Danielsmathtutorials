@@ -1,7 +1,8 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { grades } from '../data/grades';
 ---
-<BaseLayout title="My Account | Daniel's Math Tutorials" description="Your account." draft="Accounts are being tested and are not open to families yet.">
+<BaseLayout title="My Account | Daniel's Math Tutorials" description="Your account." draft="Accounts are being tested and are not open to families yet." menu="account">
   <div class="wrap narrow">
     <h1>My account</h1>
     <p id="status" role="status">Loading your account...</p>
@@ -9,20 +10,89 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <p class="email"></p>
       <div id="students"></div>
       <div class="actions">
-        <a class="button" href="/lessons/">Go to lessons</a>
+        <a class="button" href="/learn/">Go to my learning</a>
         <button class="button quiet" type="button">Log out</button>
       </div>
+      <section class="delete" hidden>
+        <h2>Delete account</h2>
+        <p>Remove your account and everything saved with it. You have 14 days to change your mind.</p>
+        <button class="button quiet danger" type="button">Delete account</button>
+      </section>
     </div>
   </div>
+
+  <dialog id="close" aria-labelledby="close-title">
+    <div class="form">
+      <h2 id="close-title">Delete your account?</h2>
+      <p>Your account will be closed and logged out on every device right away.</p>
+      <p class="warning">You can reopen it until <strong class="until"></strong> with a message sent to your email. After that, your login, learning details, and finished lessons are <strong>permanently deleted</strong> and cannot be recovered.</p>
+      <p class="error" role="alert"></p>
+      <div class="choices">
+        <button class="button danger" type="button" data-confirm>Delete my account</button>
+        <button class="button quiet" type="button" data-cancel>Keep my account</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="change" aria-labelledby="change-title">
+    <form class="form" method="dialog">
+      <h2 id="change-title">Change grade</h2>
+      <label>New grade
+        <select name="grade" required>
+          <option value="">Select a grade</option>
+          {grades.map((grade) => <option value={grade.slug}>{grade.name}</option>)}
+          <option value="none">Not in school</option>
+        </select>
+      </label>
+      <p class="warning"><strong>This locks the grade for 30 days.</strong> After you change it, you cannot change it again until <span class="until"></span>. Finished lessons stay saved.</p>
+      <p class="error" role="alert"></p>
+      <div class="choices">
+        <button class="button" type="submit">Change grade</button>
+        <button class="button quiet" type="button" data-cancel>Cancel</button>
+      </div>
+    </form>
+  </dialog>
 </BaseLayout>
 
 <script>
   import { grades } from '../data/grades';
+  import { closeAccount, closedUntil, inWords, leaveIfClosed } from '../lib/account';
   import { supabase } from '../lib/supabase';
 
   const status = document.querySelector<HTMLElement>('#status')!;
   const account = document.querySelector<HTMLElement>('#account')!;
   const students = document.querySelector<HTMLElement>('#students')!;
+  const dialog = document.querySelector<HTMLDialogElement>('#change')!;
+  const form = dialog.querySelector('form')!;
+  const select = form.querySelector('select')!;
+  const save = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
+  const problem = form.querySelector<HTMLElement>('.error')!;
+  let changing = '';
+
+  // The database enforces the 30 days. This only works out the date to show.
+  const daysAfter = (days: number, from: number) => new Date(from + days * 24 * 60 * 60 * 1000);
+
+  function gradeControl(student: { id: string; grade: string; grade_chosen_at?: string | null }) {
+    const opens = student.grade_chosen_at ? daysAfter(30, Date.parse(student.grade_chosen_at)) : null;
+    if (opens && opens.getTime() > Date.now()) {
+      const note = document.createElement('p');
+      note.textContent = `The grade can be changed again on ${inWords(opens)}.`;
+      return note;
+    }
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button quiet';
+    button.textContent = 'Change grade';
+    button.addEventListener('click', () => {
+      changing = student.id;
+      form.reset();
+      problem.textContent = '';
+      for (const option of select.options) option.hidden = option.disabled = option.value === student.grade;
+      form.querySelector('.until')!.textContent = inWords(daysAfter(30, Date.now()));
+      dialog.showModal();
+    });
+    return button;
+  }
 
   async function show() {
     const linkFailed = new URLSearchParams(location.hash.slice(1)).has('error');
@@ -32,6 +102,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       status.textContent = 'That link has expired or was already used. Try logging in, or sign up again.';
       return;
     }
+    await leaveIfClosed();
     account.querySelector('.email')!.textContent = `Logged in as ${session.user.email}`;
     account.hidden = false;
 
@@ -41,6 +112,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       return;
     }
     status.hidden = true;
+    students.replaceChildren();
     for (const student of data) {
       const section = document.createElement('section');
       const heading = document.createElement('h2');
@@ -65,11 +137,61 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         list.append(row);
       }
       section.append(heading, list);
+      // Missing means the database does not have the 30-day rule yet.
+      if (student.grade_chosen_at !== undefined) section.append(gradeControl(student));
       students.append(section);
     }
   }
 
-  account.querySelector('button')!.addEventListener('click', async () => {
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    problem.textContent = '';
+    const { error } = await supabase.from('students').update({ grade: select.value }).eq('id', changing).select('id').single();
+    save.disabled = false;
+    if (!error) dialog.close();
+    else problem.textContent = error.message === 'grade_locked'
+      ? 'This grade was already changed in the last 30 days, so it cannot be changed yet.'
+      : 'The grade could not be changed. Please try again.';
+    if (!error || error.message === 'grade_locked') show();
+  });
+  dialog.addEventListener('click', (event) => {
+    // The dialog itself is only clicked when someone clicks outside the box.
+    if (event.target === dialog || (event.target as Element).closest('[data-cancel]')) dialog.close();
+  });
+
+  const closing = document.querySelector<HTMLDialogElement>('#close')!;
+  const closeProblem = closing.querySelector<HTMLElement>('.error')!;
+  const offer = account.querySelector<HTMLElement>('.delete')!;
+  offer.querySelector('button')!.addEventListener('click', () => {
+    closeProblem.textContent = '';
+    closing.querySelector('.until')!.textContent = inWords(daysAfter(14, Date.now()));
+    closing.showModal();
+  });
+  closing.addEventListener('click', async (event) => {
+    const target = event.target as Element;
+    if (target === closing || target.closest('[data-cancel]')) return closing.close();
+    const confirm = target.closest<HTMLButtonElement>('[data-confirm]');
+    if (!confirm) return;
+    confirm.disabled = true;
+    try {
+      const date = await closeAccount();
+      closing.close();
+      document.documentElement.classList.remove('logged-in');
+      account.hidden = true;
+      status.innerHTML = 'Your account is closed. It will be permanently deleted on <strong></strong>. Until then, you can <a href="/restore/">reopen it</a>.';
+      status.querySelector('strong')!.textContent = inWords(date);
+      status.hidden = false;
+    } catch (error) {
+      console.warn(error);
+      closeProblem.textContent = 'Your account could not be closed. Nothing was deleted. Please try again.';
+    }
+    confirm.disabled = false;
+  });
+  // Offer this only when the database can do it.
+  closedUntil().then((date) => { offer.hidden = date === undefined; });
+
+  account.querySelector('.actions button')!.addEventListener('click', async () => {
     await supabase.auth.signOut({ scope: 'local' });
     location.assign('/');
   });
@@ -85,6 +207,21 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   #students :global(dl) { display: grid; gap: 1.1rem 2rem; margin: 1.25rem 0 0; }
   #students :global(dt) { color: var(--ink-soft); }
   #students :global(dd) { margin: 0; font-weight: 600; }
+  #students :global(section > :is(p, button)) { margin-top: 1.5rem; }
+  #students :global(section > p) { color: var(--ink-soft); }
+  dialog { width: min(30rem, calc(100vw - 2.5rem)); padding: clamp(1.5rem, 5vw, 2.25rem); border: 0; border-radius: 1.5rem; background: var(--paper); color: var(--ink); }
+  dialog::backdrop { background: rgb(5 48 74 / 0.6); }
+  .warning { padding: 1rem 1.15rem; border: 1px solid var(--retry-rule); border-radius: var(--radius-small); background: var(--retry-wash); }
+  .error { color: var(--retry); font-weight: 600; }
+  .error:empty { display: none; }
+  .delete { margin-top: 3rem; padding-top: 1.75rem; border-top: 1px solid var(--rule); }
+  .delete h2 { font-size: 1.35rem; }
+  .delete p { margin-block: 0.4rem 1.1rem; color: var(--ink-soft); }
+  .danger { border-color: var(--retry); background: var(--retry); color: var(--paper); }
+  .danger:hover { background: var(--ink); border-color: var(--ink); }
+  .danger.quiet { background: var(--paper); color: var(--retry); }
+  .danger.quiet:hover { background: var(--retry-wash); border-color: var(--retry); }
+  .choices { display: flex; flex-wrap: wrap; gap: 0.75rem; }
   .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
   @media (min-width: 40rem) { #students :global(dl) { grid-template-columns: 1fr 1fr; } }
 </style>

@@ -8,6 +8,7 @@
     "test": "vitest run",
     "build": "astro build",
     "preview": "astro preview",
+    "emails": "node scripts/make-emails.mjs",
     "lessons": "node scripts/make-lesson-sql.mjs"
   },
   "dependencies": {

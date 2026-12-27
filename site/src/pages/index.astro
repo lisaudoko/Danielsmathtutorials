@@ -27,7 +27,7 @@ import { stages } from '../data/grades';
       </div>
       <Image src={students} widths={[640, 1100]} sizes="(min-width: 58rem) 36rem, 100vw" alt="Smiling students sitting at desks in a classroom" loading="eager" />
     </div>
-    <Waves colors={['#0a4f6b', '#0e7f8c', '#8fdcd8', '#ffffff']} />
+    <Waves colors={['#0a4f6b', '#0e7f8c', '#8fdcd8', 'var(--paper)']} />
   </div>
 
   <section class="band wrap" aria-labelledby="levels-title">
@@ -47,7 +47,7 @@ import { stages } from '../data/grades';
 
   <div class="band wrap values"><Values title="Why learn math with Daniel?" /></div>
 
-  <Waves colors={['#d3efee', '#eff8f8']} />
+  <Waves colors={['var(--wash)', 'var(--tint)']} />
   <section class="band tint" id="plans" aria-labelledby="plans-title">
     <div class="wrap plans">
       <div>
@@ -68,7 +68,7 @@ import { stages } from '../data/grades';
   .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
   .bright { border-color: var(--aqua); background: var(--aqua); color: var(--night); }
   .bright:hover { border-color: #a6f0e7; background: #a6f0e7; }
-  .clear { border-color: #7fb0c0; background: transparent; }
+  .clear { border-color: #7fb0c0; color: #fff; background: transparent; }
   .clear:hover { background: #0a4f6b; }
   .hero :focus-visible { outline-color: #fff; }
 
@@ -76,13 +76,15 @@ import { stages } from '../data/grades';
   .levels { display: grid; gap: 1.1rem; margin-top: 2rem; }
   .level { padding: clamp(1.4rem, 3vw, 2rem); border-radius: 1.5rem; }
   .depth-0 { background: #d8f3e9; }
+  :global([data-theme='dark']) .depth-0 { background: #113d38; }
   .depth-1 { background: #c6ebef; }
+  :global([data-theme='dark']) .depth-1 { background: #11495a; }
   .depth-2 { background: #0b6b88; color: #fff; }
   .depth-3 { background: var(--night); color: #fff; }
   .level h3 { font-size: 1.5rem; }
   ul { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.2rem 0 0; padding: 0; list-style: none; }
-  li a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 1rem; border-radius: 99rem; background: #fff; color: var(--ink); font-weight: 600; text-decoration: none; }
-  li a:hover { background: var(--ink); color: #fff; }
+  li a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 1rem; border-radius: 99rem; background: var(--paper); color: var(--ink); font-weight: 600; text-decoration: none; }
+  li a:hover { background: var(--ink); color: var(--paper); }
   :is(.depth-2, .depth-3) a:hover { background: var(--aqua); color: var(--night); }
   :is(.depth-2, .depth-3) a:focus-visible { outline-color: #fff; }
 

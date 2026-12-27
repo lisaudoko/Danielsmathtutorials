@@ -9,7 +9,7 @@ const privateLessonPreview = {
   name: 'private-lesson-preview',
   configureServer(server) {
     server.middlewares.use('/__private/lessons', async (request, response) => {
-      const match = /^\/([a-z0-9-]+)\/(\d+-\d+)\.json$/.exec((request.url ?? '').split('?')[0]);
+      const match = /^\/([a-z0-9-]+)\/([\da-z]+-\d+)\.json$/.exec((request.url ?? '').split('?')[0]);
       try {
         if (!match) throw new Error('Not a lesson address');
         const file = new URL(`../private/lessons/${match[1]}/${match[2]}.json`, import.meta.url);

@@ -1,39 +1,40 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import LessonView from '../../../components/lesson/LessonView';
-import { grades } from '../../../data/grades';
-import { units } from '../../../data/units';
+import { courses, lessonNumber } from '../../../data/courses';
+import { calculatorFor } from '../../../data/grades';
 
 // The page holds only the title and goal. The lesson itself is loaded after
 // login and is never written into this file.
 export function getStaticPaths() {
-  return Object.entries(units).flatMap(([slug, list]) => {
-    const lessons = list.flatMap((unit) => unit.lessons);
+  return courses.flatMap((course) => {
+    const lessons = course.units.flatMap((unit) => unit.lessons);
     return lessons.map((lesson, i) => ({
-      params: { grade: slug, lesson: lesson.id },
-      props: { lesson, next: lessons[i + 1], grade: grades.find((grade) => grade.slug === slug)! },
+      params: { grade: course.slug, lesson: lesson.id },
+      props: { lesson, next: lessons[i + 1], course },
     }));
   });
 }
 
-const { lesson, next, grade } = Astro.props;
-const number = lesson.id.replace('-', '.');
+const { lesson, next, course } = Astro.props;
+const number = lessonNumber(lesson.id);
 ---
 <BaseLayout
-  title={`${lesson.title} | ${grade.name} | Daniel's Math Tutorials`}
-  description={`${grade.name} math lesson ${number}. ${lesson.goal}`}
+  title={`${lesson.title} | ${course.name} | Daniel's Math Tutorials`}
+  description={`${course.name} math lesson ${number}. ${lesson.goal}`}
   draft="Accounts are being tested and are not open to families yet."
 >
   <div class="wrap narrow">
-    <a class="back" href={`/lessons/${grade.slug}/`}>All {grade.name} lessons</a>
+    <a class="back" href={`/lessons/${course.slug}/`}>Back to {course.name}</a>
     <p class="number">Lesson {number}</p>
     <h1>{lesson.title}</h1>
     <p class="goal">{lesson.goal}</p>
     <LessonView
       client:load
-      grade={grade.slug}
+      grade={course.slug}
       id={lesson.id}
-      next={next && { href: `/lessons/${grade.slug}/${next.id}/`, title: next.title }}
+      calculator={calculatorFor(course.grade)}
+      next={next && { href: `/lessons/${course.slug}/${next.id}/`, title: next.title }}
     />
   </div>
 </BaseLayout>

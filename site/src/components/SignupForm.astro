@@ -38,6 +38,7 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
         </select>
       </label>
     </div>
+    <p class="hint">Choose the grade carefully. It cannot be changed for 30 days.</p>
     <label>Main course (optional)
       <select name="course">
         <option value="">Select a course</option>
@@ -110,7 +111,7 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
   import { explain, supabase } from '../lib/supabase';
 
   // Someone who is already logged in has no use for this page.
-  supabase.auth.getSession().then(({ data }) => { if (data.session) location.replace('/account/'); });
+  supabase.auth.getSession().then(({ data }) => { if (data.session) location.replace('/learn/'); });
 
   const form = document.querySelector<HTMLFormElement>('form[data-minimum-age]')!;
   const steps = [...form.querySelectorAll<HTMLFieldSetElement>('.step')];
@@ -209,7 +210,7 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
     if (problem) {
       error.textContent = explain(problem);
     } else if (data.session) {
-      location.assign('/account/');
+      location.assign('/learn/');
     } else {
       const done = document.querySelector<HTMLElement>('.done')!;
       done.querySelector('strong')!.textContent = email;
@@ -254,7 +255,7 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
   .choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .choices span { display: grid; place-items: center; min-height: 2.9rem; padding: 0.4rem 1.15rem; border: 1px solid var(--control-border); border-radius: 99rem; font-weight: 600; }
   .choices label:hover span { background: var(--tint); }
-  .choices input:checked + span { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .choices input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
   .choices input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
 
   .error { color: var(--retry); font-weight: 600; }

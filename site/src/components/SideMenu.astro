@@ -1,0 +1,90 @@
+---
+// The menu for logged-in people: down the left side on a computer, along the
+// bottom on a phone. Add an item only when its page works.
+import ThemeToggle from './ThemeToggle.astro';
+
+export type MenuItem = 'learn' | 'courses' | 'worksheets' | 'tutoring' | 'plans' | 'account';
+interface Props {
+  current: MenuItem;
+}
+const { current } = Astro.props;
+
+const items: { id: MenuItem; href: string; label: string; icon: string }[] = [
+  { id: 'learn', href: '/learn/', label: 'Learn', icon: 'M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20' },
+  { id: 'courses', href: '/lessons/', label: 'Courses', icon: 'M12 6.5C10 5 7 4.5 3 4.5v13c4 0 7 .5 9 2 2-1.5 5-2 9-2v-13c-4 0-7 .5-9 2Zm0 0v13' },
+  { id: 'worksheets', href: '/resources/', label: 'Worksheets', icon: 'M6 3h8.5L19 7.5V21H6ZM14 3v5h5M9 12.5h7M9 16.5h7' },
+  { id: 'tutoring', href: '/book/', label: 'Tutoring', icon: 'M4 4.5h16v11.5h-8L7.5 20v-4H4ZM8 8.5h8M8 12h5' },
+  { id: 'plans', href: '/pricing/', label: 'Plans', icon: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.700l5.900-.8Z' },
+  { id: 'account', href: '/account/', label: 'Account', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6' },
+];
+---
+<nav class="side no-print" aria-label="Learning" data-logged-in>
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="36" height="36" /><span>Daniel's Math Tutorials</span></a>
+  <ul>
+    {items.map((item) => (
+      <li class:list={item.id}>
+        <a href={item.href} title={item.label} aria-current={item.id === current ? 'page' : undefined}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg>
+          <span>{item.label}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+  <div class="tools">
+    <ThemeToggle label />
+    <button type="button" data-collapse="menu" aria-label="Side menu" title="Collapse or expand the menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4ZM9.500 5v14M16.500 9.500 14 12l2.500 2.500" /></svg>
+      <span>Collapse menu</span>
+    </button>
+  </div>
+</nav>
+
+<script>
+  // Any button with data-collapse="menu" or "course" closes that side panel.
+  // The class on the page does the rest, and the choice is kept on this device.
+  const root = document.documentElement;
+  document.querySelectorAll<HTMLElement>('[data-collapse]').forEach((button) => {
+    const panel = button.dataset.collapse!;
+    const update = () => button.setAttribute('aria-expanded', String(!root.classList.contains(`${panel}-closed`)));
+    button.addEventListener('click', () => {
+      const closed = root.classList.toggle(`${panel}-closed`);
+      localStorage.setItem(`dmt-${panel}`, closed ? 'closed' : 'open');
+      update();
+    });
+    update();
+  });
+</script>
+
+<style>
+  ul { margin: 0; padding: 0; list-style: none; }
+  a { color: var(--ink); font-weight: 600; text-decoration: none; }
+  svg { flex: none; width: 1.65rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+  @media (min-width: 62rem) {
+    .side { position: sticky; top: 0; display: flex; flex-direction: column; align-self: start; height: 100vh; overflow-y: auto; padding: 1.5rem 0; background: var(--night); }
+    a { color: #c4dfe6; }
+    a:focus-visible { outline-color: #fff; outline-offset: -3px; }
+    .brand { display: flex; align-items: center; gap: 0.65rem; padding: 0 1.4rem 1.75rem; color: #fff; font-size: 1.1rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; }
+    li a { display: flex; align-items: center; gap: 0.9rem; min-height: 3.1rem; padding: 0 1.4rem; border-left: 4px solid transparent; font-size: 1.0625rem; }
+    li a:hover { color: #fff; }
+    .tools { margin-top: auto; padding-top: 1rem; }
+    .tools :global(button) { display: flex; align-items: center; justify-content: start; gap: 0.9rem; width: 100%; height: auto; min-height: 3.1rem; padding: 0 1.4rem 0 calc(1.4rem + 4px); border: 0; border-radius: 0; background: transparent; color: #c4dfe6; font: inherit; font-weight: 600; cursor: pointer; }
+    .tools :global(button:hover) { background: transparent; color: #fff; }
+    .tools :global(button:focus-visible) { outline-color: #fff; outline-offset: -3px; }
+    .tools :global(svg) { width: 1.65rem; }
+
+    /* Closed: only the icons stay. */
+    :global(.menu-closed) .side :global(:is(.brand > span, li span, .words, .tools button > span)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :global(.menu-closed) [data-collapse] svg { scale: -1 1; }
+    :global(.menu-closed) .brand { padding-inline: 1.2rem; }
+    li [aria-current] { border-color: var(--aqua); background: rgb(255 255 255 / 0.09); color: #fff; }
+  }
+  @media (max-width: 61.99rem) {
+    .side { position: fixed; inset: auto 0 0; z-index: 5; border-top: 1px solid var(--rule); background: var(--paper); }
+    .brand, .plans, .tools { display: none; }
+    ul { display: flex; max-width: 34rem; margin-inline: auto; padding: 0 0.35rem calc(0.35rem + env(safe-area-inset-bottom)); }
+    li { flex: 1; min-width: 0; }
+    li a { display: grid; justify-items: center; align-content: center; gap: 0.1rem; min-height: 3.6rem; border-top: 3px solid transparent; color: var(--ink-soft); font-size: 0.75rem; }
+    li [aria-current] { border-color: var(--accent); color: var(--accent-dark); }
+  }
+</style>

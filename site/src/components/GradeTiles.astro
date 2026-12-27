@@ -1,4 +1,5 @@
 ---
+import { courses, type Course } from '../data/courses';
 import { grades, stages } from '../data/grades';
 
 // From shallow green to deep ocean blue as the math advances. All are dark enough for white text.
@@ -6,21 +7,30 @@ const colors = [
   '#15803d', '#0f7f50', '#0b7d60', '#0a7a6c', '#0b7776', '#0c7480', '#0d7089',
   '#0b6a94', '#0a639c', '#0b5a9c', '#0d4f94', '#103f87', '#123377', '#06324b',
 ];
+
+// A grade with lessons links to them and says how many there are.
+// Each college course has its own tile.
+const tiles = grades.flatMap((grade, i) => {
+  const [, name, subject] = grade.name.match(/^(.*?)(?: \((.*)\))?$/)!;
+  const color = colors[i];
+  const count = (course: Course) => `${course.units.flatMap((unit) => unit.lessons).length} lessons`;
+  const own = courses.filter((item) => item.grade === grade.slug);
+  return grade.slug === 'college' && own.length
+    ? own.map((course) => ({ grade, color, slug: course.slug, mark: '∫', name: course.name, note: `${name}, ${count(course)}` }))
+    : [{ grade, color, slug: grade.slug, mark: grade.short, name, note: own[0] ? count(own[0]) : subject }];
+});
 ---
 <div class="stages">
   {stages.map((stage) => (
     <section>
       <h2>{stage.name}</h2>
       <div class="tiles">
-        {stage.grades.map((grade) => {
-          const [, name, course] = grade.name.match(/^(.*?)(?: \((.*)\))?$/)!;
-          return (
-            <a href={`/lessons/${grade.slug}/`}>
-              <span class="mark" style={`background: ${colors[grades.indexOf(grade)]}`} aria-hidden="true">{grade.slug === 'college' ? '∫' : grade.short}</span>
-              <span>{name}{course && <small>{course}</small>}</span>
-            </a>
-          );
-        })}
+        {tiles.map((tile) => stage.grades.includes(tile.grade) && (
+          <a href={`/lessons/${tile.slug}/`}>
+            <span class="mark" style={`background: ${tile.color}`} aria-hidden="true">{tile.mark}</span>
+            <span>{tile.name}{tile.note && <small>{tile.note}</small>}</span>
+          </a>
+        ))}
       </div>
     </section>
   ))}
@@ -30,7 +40,7 @@ const colors = [
   .stages { display: grid; gap: 2.5rem; }
   h2 { font-size: 1.3rem; }
   .tiles { display: grid; gap: 0.9rem; margin-top: 0.9rem; }
-  a { display: flex; align-items: center; gap: 1rem; min-height: 4.75rem; padding: 0.8rem 1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; color: var(--ink); font-size: 1.125rem; font-weight: 700; line-height: 1.25; text-decoration: none; }
+  a { display: flex; align-items: center; gap: 1rem; min-height: 4.75rem; padding: 0.8rem 1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--paper); color: var(--ink); font-size: 1.125rem; font-weight: 700; line-height: 1.25; text-decoration: none; }
   a:hover { border-color: var(--accent); background: var(--tint); color: var(--accent); }
   .mark { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 0.45rem; color: #fff; font-size: 1.25rem; }
   small { display: block; color: var(--ink-soft); font-size: 1rem; font-weight: 500; }

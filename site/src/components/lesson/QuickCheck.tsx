@@ -1,5 +1,6 @@
 import { useId, useState, type SubmitEvent } from 'react';
 import type { Check } from '../../lib/lessons';
+import MathText from './MathText';
 
 interface Props {
   check: Check;
@@ -43,7 +44,7 @@ export default function QuickCheck({ check, number, onDone }: Props) {
       <fieldset>
         <legend>
           <span className="label">Question {number}</span>
-          {check.question}
+          <MathText text={check.question} />
         </legend>
         <div className="options">
           {check.options.map((option, i) => {
@@ -58,7 +59,7 @@ export default function QuickCheck({ check, number, onDone }: Props) {
                   onChange={() => setPicked(i)}
                 />
                 <span className="letter" aria-hidden="true">{'ABCD'[i]}</span>
-                <span>{option}</span>
+                <span><MathText text={option} /></span>
                 {state && <span className="mark">{state === 'right' ? 'Correct' : 'Not this one'}</span>}
               </label>
             );
@@ -66,7 +67,7 @@ export default function QuickCheck({ check, number, onDone }: Props) {
         </div>
       </fieldset>
       {!result && <button className="button" type="submit">Check answer</button>}
-      <p className={`feedback ${tone}`} role="status">{message}</p>
+      <p className={`feedback ${tone}`} role="status"><MathText text={message} /></p>
     </form>
   );
 }

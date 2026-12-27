@@ -4,6 +4,7 @@ import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import UpgradeDialog from '../components/UpgradeDialog.astro';
+import SideMenu, { type MenuItem } from '../components/SideMenu.astro';
 
 interface Props {
   title: string;
@@ -12,8 +13,10 @@ interface Props {
   draft?: string;
   /** Let full-width sections touch the header and footer. */
   flush?: boolean;
+  /** Gives logged-in people the side menu, with this item highlighted. */
+  menu?: MenuItem;
 }
-const { title, description, draft, flush } = Astro.props;
+const { title, description, draft, flush, menu } = Astro.props;
 ---
 <!doctype html>
 <html lang="en">
@@ -27,14 +30,21 @@ const { title, description, draft, flush } = Astro.props;
     <script is:inline>
       // Runs before the page appears, so logged-in people never see sign-up links.
       // It only chooses what to show. The database is what protects anything private.
-      if (localStorage.getItem('dmt-auth')) document.documentElement.classList.add('logged-in');
+      const root = document.documentElement;
+      if (localStorage.getItem('dmt-auth')) root.classList.add('logged-in');
+      // Choices people made on this device: colors, and which side panels are closed.
+      root.dataset.theme = localStorage.getItem('dmt-theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      for (const panel of ['menu', 'course']) root.classList.toggle(`${panel}-closed`, localStorage.getItem(`dmt-${panel}`) === 'closed');
     </script>
   </head>
-  <body>
+  <body class:list={{ 'with-menu': menu }}>
     <a class="skip" href="#content">Skip to content</a>
     {draft && <p class="draft no-print"><strong>Draft page.</strong> {draft}</p>}
     <Header />
-    <main id="content" class:list={{ flush }}><slot /></main>
+    <div class="frame">
+      {menu && <SideMenu current={menu} />}
+      <main id="content" class:list={{ flush }}><slot /></main>
+    </div>
     <Footer />
     <UpgradeDialog />
   </body>

@@ -8,7 +8,7 @@ export const ages = [
 
 export const courses = [
   'Elementary math', 'Middle school math', 'Pre-Algebra', 'Algebra I', 'Geometry', 'Algebra II',
-  'Trigonometry', 'Pre-Calculus', 'Calculus', 'Statistics', 'Linear Algebra', 'Another course',
+  'Trigonometry', 'Pre-Calculus', 'Calculus 1', 'Calculus 2', 'Statistics', 'Linear Algebra', 'Another course',
 ];
 
 export const goals = ['Catch up', 'Keep up with class', 'Get ahead', 'Prepare for a test'];

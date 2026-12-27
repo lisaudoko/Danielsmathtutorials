@@ -1,5 +1,6 @@
 ---
 import { business } from '../data/business';
+import ThemeToggle from './ThemeToggle.astro';
 
 const links = [
   { href: '/lessons/', label: 'Lessons' },
@@ -21,9 +22,11 @@ const path = Astro.url.pathname;
         <a href={link.href} aria-current={path.startsWith(link.href) ? 'page' : undefined}>{link.label}</a>
       ))}
       <a class="login" href="/login/" data-logged-out aria-current={path === '/login/' ? 'page' : undefined}>Log in</a>
-      <a class="login" href="/account/" data-logged-in aria-current={path === '/account/' ? 'page' : undefined}>My account</a>
+      <a class="login" href="/learn/" data-logged-in aria-current={path === '/learn/' ? 'page' : undefined}>My learning</a>
+      <a href="/account/" data-logged-in aria-current={path === '/account/' ? 'page' : undefined}>My account</a>
     </nav>
     <a class="button" href="/signup/" data-logged-out>Sign up</a>
+    <ThemeToggle />
     <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="main-nav" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
     </button>
@@ -42,7 +45,7 @@ const path = Astro.url.pathname;
 </script>
 
 <style>
-  header { border-bottom: 1px solid var(--rule); background: #fff; }
+  header { border-bottom: 1px solid var(--rule); background: var(--paper); }
   .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; min-height: 4.5rem; padding-block: 0.6rem; }
   .brand { display: flex; align-items: center; gap: 0.65rem; color: var(--ink); font-size: 1.2rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; text-decoration: none; }
   nav { display: flex; flex: 1; align-items: center; gap: 0.25rem; margin-left: 1.5rem; }
@@ -63,5 +66,10 @@ const path = Astro.url.pathname;
     nav a[aria-current] { box-shadow: none; }
     .login { margin-left: 0; }
     nav.collapsible:not(.open) { display: none; }
+  }
+  @media (max-width: 30rem) {
+    .wrap { column-gap: 0.25rem; }
+    .brand { gap: 0.5rem; font-size: 1rem; }
+    .button { padding-inline: 0.8rem; }
   }
 </style>

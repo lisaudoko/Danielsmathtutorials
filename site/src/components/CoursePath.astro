@@ -1,0 +1,214 @@
+---
+// A course as a stream of lesson cards. Every lesson opens in any order. The
+// first unfinished one is highlighted, so students are steered into order.
+// It is drawn without scripts, then the script below marks finished lessons.
+import { lessonNumber, type Course } from '../data/courses';
+import SignupPrompt from './SignupPrompt.astro';
+
+interface Props {
+  course: Course;
+}
+const { course } = Astro.props;
+const total = course.units.flatMap((unit) => unit.lessons).length;
+---
+<div class="course" data-course={course.slug}>
+  <aside>
+    <div class="top">
+      <h1>{course.name}</h1>
+      <button type="button" data-collapse="course" aria-label="Course panel" title="Collapse or expand the panel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4ZM9.500 5v14M16.500 9.500 14 12l2.500 2.500" /></svg>
+      </button>
+    </div>
+    <p class="mine" hidden>Your registered grade</p>
+    <div class="mark" data-logged-in>
+      <p class="count">{total} lessons</p>
+      <progress max={total} value="0" aria-label="Lessons finished"></progress>
+      <a class="button go" href={`/lessons/${course.slug}/${course.units[0].lessons[0].id}/`} hidden></a>
+      <p class="status" role="status"></p>
+    </div>
+    <p class="count" data-logged-out>{course.units.length} units, {total} lessons. Log in to open a lesson.</p>
+    <nav aria-label="Units">
+      {course.units.map((unit, u) => <a href={`#unit-${u + 1}`}>{unit.title}</a>)}
+    </nav>
+    <div class="extras">
+      <a href="/pricing/" data-upgrade="video">Watch video lessons</a>
+      <a href="/book/" data-upgrade="tutor">Get help from a tutor</a>
+    </div>
+  </aside>
+
+  <div class="units">
+    {course.units.map((unit, u) => (
+      <section id={`unit-${u + 1}`} aria-labelledby={`unit-${u + 1}-title`}>
+        <header>
+          <div>
+            <p>{unit.label}</p>
+            <h2 id={`unit-${u + 1}-title`}>{unit.title}</h2>
+          </div>
+          <p class="tally">{unit.lessons.length} lessons</p>
+        </header>
+        <ol>
+          {unit.lessons.map((lesson, i) => (
+            <li class:list={{ left: i % 2 === 1 }} data-lesson={lesson.id}>
+              <div class="stream" aria-hidden="true">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <path d={i % 2 ? 'M50 0C50 25 22 25 22 50S50 75 50 100' : 'M50 0C50 25 78 25 78 50S50 75 50 100'} />
+                </svg>
+                <span class="marker"><svg viewBox="0 0 24 24"><path d="m6 12.500 4 4 8-8.800" /></svg></span>
+              </div>
+              <a href={`/lessons/${course.slug}/${lesson.id}/`}>
+                <span class="number">Lesson {lessonNumber(lesson.id)}<span class="state"></span></span>
+                <strong>{lesson.title}</strong>
+                <span class="goal">{lesson.goal}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </section>
+    ))}
+    <SignupPrompt title="Save your progress" text="Create a free account to open the lessons and keep track of each one you finish." />
+  </div>
+</div>
+
+<script>
+  import { courses } from '../data/courses';
+  import { getFinished, getLearner, standing } from '../lib/progress';
+
+  const page = document.querySelector<HTMLElement>('.course')!;
+  const course = courses.find((item) => item.slug === page.dataset.course)!;
+  const $ = <T extends HTMLElement = HTMLElement>(selector: string, from: ParentNode = page) => from.querySelector<T>(selector)!;
+
+  async function markProgress() {
+    const learner = await getLearner();
+    if (!learner) {
+      // The saved login has ended, so bring back the log in and sign up links.
+      document.documentElement.classList.remove('logged-in');
+      return;
+    }
+    $('.mine').hidden = learner.grade !== course.grade;
+    const finished = await getFinished(learner);
+    const { done, total, next } = standing(course, finished);
+
+    for (const item of finished) {
+      if (item.grade !== course.slug) continue;
+      const stop = page.querySelector<HTMLElement>(`[data-lesson="${item.lesson}"]`);
+      if (!stop) continue;
+      stop.classList.add('done');
+      $('.state', stop).textContent = `Best score ${item.score} of ${item.total}`;
+    }
+    page.querySelectorAll('section').forEach((section) => {
+      const all = section.querySelectorAll('li').length;
+      const complete = section.querySelectorAll('li.done').length;
+      section.classList.toggle('complete', complete === all);
+      $('.tally', section).textContent = complete === all ? 'Unit complete' : `${complete} of ${all} finished`;
+    });
+
+    $('[data-logged-in] .count').textContent = `${done} of ${total} lessons finished`;
+    $<HTMLProgressElement>('progress').value = done;
+    if (!next) {
+      $('.status').textContent = 'You finished every lesson in this course.';
+      return;
+    }
+    const go = $<HTMLAnchorElement>('.go');
+    go.textContent = done ? 'Continue learning' : 'Start learning';
+    go.href = `/lessons/${course.slug}/${next.id}/`;
+    go.hidden = false;
+    const stop = $(`[data-lesson="${next.id}"]`);
+    stop.classList.add('next');
+    $('.state', stop).textContent = done ? 'Up next' : 'Start here';
+    // Bring the next lesson into view, unless it is already near the top.
+    if (scrollY < 10 && !location.hash && stop.getBoundingClientRect().top > innerHeight - 160) {
+      stop.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }
+
+  markProgress().catch((error) => {
+    console.warn(error);
+    $('.status').textContent = 'Your progress could not be loaded. You can still open any lesson.';
+  });
+</script>
+
+<style>
+  .course { display: grid; gap: 2.5rem 3.5rem; }
+  aside, .units { min-width: 0; }
+  h1 { font-size: clamp(2rem, 1.6rem + 1.6vw, 2.6rem); }
+  .mine { display: inline-block; margin-top: 0.6rem; padding: 0.2rem 0.8rem; border-radius: 99rem; background: var(--wash); color: var(--accent-dark); font-size: 1rem; font-weight: 600; }
+  .count { margin-top: 0.6rem; color: var(--ink-soft); font-size: 1.125rem; }
+  progress { display: block; width: 100%; height: 0.5rem; margin-top: 0.6rem; overflow: hidden; border: 0; border-radius: 99rem; background: var(--wash); appearance: none; }
+  progress::-webkit-progress-bar { background: var(--wash); }
+  progress::-webkit-progress-value { background: var(--green); }
+  progress::-moz-progress-bar { background: var(--green); }
+  .go { width: 100%; margin-top: 1.1rem; }
+  .status:not(:empty) { margin-top: 1rem; font-weight: 600; }
+  .extras { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: 0.75rem; }
+  .extras a { padding-block: 0.6rem; font-weight: 600; }
+  aside nav, .top button { display: none; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+
+  section { scroll-margin-top: 1.5rem; }
+  section + section { margin-top: 3rem; }
+  header { display: flex; align-items: end; justify-content: space-between; gap: 1rem; padding-bottom: 0.9rem; border-bottom: 2px solid var(--ink); }
+  header p { color: var(--ink-soft); font-weight: 600; }
+  header h2 { font-size: clamp(1.4rem, 1.2rem + 1vw, 1.85rem); }
+  .tally { flex: none; }
+  .complete .tally { color: var(--green); }
+
+  ol { margin: 0; padding: 0; list-style: none; }
+  li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 0.75rem; }
+  .stream { position: relative; }
+  .stream > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  path { fill: none; stroke: var(--wash); stroke-width: 10; vector-effect: non-scaling-stroke; }
+  .done .stream > svg path { stroke: var(--aqua); }
+  .marker { position: absolute; top: 50%; left: 78%; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border: 3px solid #9cc9d2; border-radius: 50%; background: var(--paper); translate: -50% -50%; }
+  .left .marker { left: 22%; }
+  .marker svg { display: none; width: 1.1rem; }
+  .marker path { stroke: var(--on-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .done .marker { border-color: var(--green); background: var(--green); }
+  .done .marker svg { display: block; }
+  .next .marker { border: 7px solid var(--accent); }
+
+  li a { display: grid; gap: 0.2rem; align-self: center; margin-block: 0.6rem; padding: 1rem 1.15rem; border: 1px solid var(--rule); border-radius: var(--radius-small); background: var(--paper); color: var(--ink); text-decoration: none; transition: background-color 0.15s, border-color 0.15s; }
+  li a:hover { border-color: var(--accent); background: var(--tint); }
+  li strong { font-size: 1.125rem; line-height: 1.3; }
+  .number, .goal { color: var(--ink-soft); font-size: 1rem; }
+  /* Only the next lesson says what it covers, which keeps the page short. */
+  .goal { display: none; line-height: 1.45; }
+  .next .goal { display: block; }
+  .state { font-weight: 600; }
+  .state:not(:empty)::before { content: '. '; }
+  .done .state { color: var(--green); }
+  .next a { border-color: var(--night); background: var(--night); color: #fff; }
+  .next a:hover { border-color: #0a4f6b; background: #0a4f6b; }
+  .next .number, .next .goal { color: #c4dfe6; }
+  .next .state { color: var(--aqua); }
+
+  /* With enough room, the cards sit on alternate sides of the stream. */
+  @media (min-width: 48rem) {
+    li { grid-template-columns: minmax(0, 1fr) 5rem minmax(0, 1fr); }
+    .stream { grid-column: 2; grid-row: 1; }
+    li a { grid-column: 3; grid-row: 1; margin-block: 0.4rem; }
+    .left a { grid-column: 1; }
+  }
+  @media (min-width: 70rem) {
+    .course { grid-template-columns: 16rem minmax(0, 1fr); }
+    aside { position: sticky; top: 1.5rem; align-self: start; max-height: calc(100vh - 3rem); overflow-y: auto; padding: 0 0.25rem 0.25rem; }
+    h1 { font-size: 2rem; }
+    aside nav { display: grid; margin-top: 1.5rem; padding-top: 0.75rem; border-top: 1px solid var(--rule); }
+    aside nav a { padding-block: 0.35rem; color: var(--ink); font-size: 1rem; line-height: 1.35; text-decoration: none; }
+    aside nav a:hover { color: var(--accent); text-decoration: underline; }
+    .extras { display: grid; padding-top: 0.5rem; border-top: 1px solid var(--rule); }
+    .extras a { padding-block: 0.4rem; }
+    .top button { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--radius-small); background: none; color: var(--ink); cursor: pointer; }
+    .top button:hover { background: var(--wash); }
+    .top svg { width: 1.65rem; }
+    .top path { stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; vector-effect: none; }
+
+    /* Closed: the panel becomes one line above the lessons, which get its space. */
+    :global(.course-closed) .course { grid-template-columns: minmax(0, 1fr); }
+    :global(.course-closed) aside { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.75rem; }
+    :global(.course-closed) .mark { display: flex; flex: 1; align-items: center; gap: 1.25rem; }
+    :global(.course-closed) .mark > * { margin-top: 0; }
+    :global(.course-closed) .go { width: auto; margin-left: auto; }
+    :global(.course-closed) :is(aside nav, .extras, .mine, progress) { display: none; }
+    :global(.course-closed) .top svg { scale: -1 1; }
+  }
+</style>

@@ -44,3 +44,11 @@ Show one question at a time beside its diagram, with the answer field, a "Check 
 ## Accessibility
 
 Meet WCAG 2.2 AA. Everything works by keyboard with a visible focus outline, every field has a label, and pages remain usable at 200% zoom.
+
+## Learning pages
+
+Duolingo was only a starting idea. Keep our own look: flat cards beside a stream of water, a dark blue menu, and no chunky 3D buttons, mascots, or speech bubbles.
+
+## Light and dark
+
+Every color that changes between light and dark is in `site/src/styles/tokens.css`. Use `var(--paper)` for backgrounds, never `#fff`, and `var(--on-accent)` for words on an accent color. White is only for words on `--night`. The site follows the device until someone uses the switch.

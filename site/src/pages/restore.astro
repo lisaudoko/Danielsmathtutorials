@@ -1,0 +1,119 @@
+---
+// Reopens a closed account. The email proves who is asking: it holds a code, or
+// a link while the site still uses Supabase's built-in email. Both work here.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AuthShell from '../components/AuthShell.astro';
+import { auth } from '../data/auth';
+---
+<BaseLayout title="Reopen Your Account | Daniel's Math Tutorials" description="Get back into an account you closed." draft="Accounts are being tested and are not open to families yet.">
+  <div class="wrap">
+    <AuthShell heading="Changed your mind?" text="You can reopen a closed account for 14 days.">
+      <h1>Reopen your account</h1>
+      <p id="message" role="status">We will email you to check that it is you.</p>
+      <form method="post" id="request">
+        <fieldset class="form" disabled={!auth.ready} aria-label="Your email">
+          <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+          <button class="button" type="submit">Email me a code</button>
+        </fieldset>
+      </form>
+      <form method="post" id="verify" hidden>
+        <fieldset class="form" aria-label="Verification code">
+          <label>Code <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="\s*[0-9]{6,10}\s*" title="The numbers from the email" required /></label>
+          <button class="button" type="submit">Reopen my account</button>
+          <button class="button quiet" type="button">Use another email or send a new code</button>
+        </fieldset>
+      </form>
+      <p><a href="/login/">Back to log in</a></p>
+    </AuthShell>
+  </div>
+</BaseLayout>
+
+<script>
+  import { explain, supabase } from '../lib/supabase';
+
+  const request = document.querySelector<HTMLFormElement>('#request')!;
+  const verify = document.querySelector<HTMLFormElement>('#verify')!;
+  const message = document.querySelector<HTMLElement>('#message')!;
+  const emailBox = request.querySelector<HTMLInputElement>('input')!;
+  const linkFailed = new URLSearchParams(location.hash.slice(1)).has('error');
+
+  /** Reopens the account of whoever is logged in. The database checks they used the email. */
+  async function reopen() {
+    const { error } = await supabase.rpc('reopen_account');
+    if (!error) location.assign('/learn/');
+    return error;
+  }
+
+  async function start() {
+    if (linkFailed) message.textContent = 'That link has expired or was already used. Please ask for a new one.';
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    // They came from the link in the email, or they just used their password.
+    const error = await reopen();
+    if (!error) return;
+    if (error.message === 'email_check_needed') {
+      message.textContent = 'This account is closed. To reopen it, we will email you to check that it is you.';
+      emailBox.value = session.user.email ?? '';
+    } else if (error.message === 'too_late') {
+      message.textContent = 'The 14 days are over, so this account can no longer be reopened.';
+    } else {
+      message.textContent = 'Your account could not be reopened. Please refresh the page to try again.';
+      return;
+    }
+    await supabase.auth.signOut({ scope: 'local' });
+    document.documentElement.classList.remove('logged-in');
+  }
+
+  function show(form: HTMLFormElement) {
+    request.hidden = form !== request;
+    verify.hidden = form !== verify;
+    form.querySelector('input')!.focus();
+  }
+
+  request.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = request.querySelector('button')!;
+    button.disabled = true;
+    const { error } = await supabase.auth.signInWithOtp({
+      email: emailBox.value,
+      options: { shouldCreateUser: false, emailRedirectTo: `${location.origin}/restore/` },
+    });
+    button.disabled = false;
+    // Never reveal whether an email has an account.
+    if (error && error.code !== 'otp_disabled' && error.code !== 'user_not_found') {
+      message.textContent = explain(error);
+      return;
+    }
+    message.textContent = 'If that email has an account, a message is on its way. Type the code from it here. If it has a link instead, open the link.';
+    show(verify);
+  });
+
+  verify.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = verify.querySelector('button')!;
+    button.disabled = true;
+    const token = String(new FormData(verify).get('code')).trim();
+    const { error } = await supabase.auth.verifyOtp({ email: emailBox.value, token, type: 'email' });
+    if (error) {
+      message.textContent = error.code === 'otp_expired' ? 'That code is wrong or has expired. Check it, or ask for a new one.' : explain(error);
+    } else {
+      const problem = await reopen();
+      if (!problem) return;
+      message.textContent = problem.message === 'too_late'
+        ? 'The 14 days are over, so this account can no longer be reopened.'
+        : 'Your account could not be reopened. Please refresh the page to try again.';
+    }
+    button.disabled = false;
+  });
+  verify.querySelector('[type="button"]')!.addEventListener('click', () => {
+    verify.reset();
+    show(request);
+  });
+
+  start();
+</script>
+
+<style>
+  form { max-width: 28rem; margin-top: 1.75rem; }
+  p { margin-top: 1.25rem; }
+</style>

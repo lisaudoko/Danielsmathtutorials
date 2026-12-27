@@ -13,9 +13,9 @@ export const supabase = createClient(
 /** Where to go after login. Only accepts addresses on this website. */
 export function nextPage(): string {
   const next = new URLSearchParams(location.search).get('next');
-  if (!next) return '/account/';
+  if (!next) return '/learn/';
   const url = new URL(next, location.origin);
-  return url.origin === location.origin ? url.pathname : '/account/';
+  return url.origin === location.origin ? url.pathname : '/learn/';
 }
 
 /** Turns Supabase's error into something a visitor can act on. */

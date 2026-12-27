@@ -1,0 +1,34 @@
+---
+// Switches between light and dark. Until someone chooses, the site follows
+// their device. BaseLayout applies the choice before the page appears.
+interface Props {
+  /** Show words beside the icon. */
+  label?: boolean;
+}
+const { label } = Astro.props;
+---
+<button type="button" class:list={['theme', { label }]} data-theme-toggle aria-label="Dark mode" aria-pressed="false" title="Light or dark mode">
+  <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z" /></svg>
+  <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400" /></svg>
+  {label && <span class="words"><span class="moon">Dark mode</span><span class="sun">Light mode</span></span>}
+</button>
+
+<script>
+  const root = document.documentElement;
+  const buttons = document.querySelectorAll<HTMLElement>('[data-theme-toggle]');
+  const update = () => buttons.forEach((button) => button.setAttribute('aria-pressed', String(root.dataset.theme === 'dark')));
+  buttons.forEach((button) => button.addEventListener('click', () => {
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('dmt-theme', root.dataset.theme);
+    update();
+  }));
+  update();
+</script>
+
+<style>
+  .theme { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--radius-small); background: transparent; color: var(--ink); cursor: pointer; }
+  .theme:hover { background: var(--wash); }
+  svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  /* The icon shows what the button switches to. */
+  :global([data-theme='dark']) .moon, :global(html:not([data-theme='dark'])) .sun { display: none; }
+</style>

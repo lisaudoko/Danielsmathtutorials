@@ -19,7 +19,7 @@ export const grades: Grade[] = [
   { slug: 'grade-10', short: '10', name: 'Grade 10 (Geometry)', topics: ['Proofs and Logic', 'Triangles and Congruence', 'Similarity and Proportions', 'Right Triangle Trigonometry', 'Circles and Arcs', 'Area and Volume'] },
   { slug: 'grade-11', short: '11', name: 'Grade 11 (Algebra II)', topics: ['Complex Numbers', 'Polynomial Functions', 'Rational Functions', 'Logarithms', 'Sequences and Series', 'Conic Sections'] },
   { slug: 'grade-12', short: '12', name: 'Grade 12 (Pre-Calculus)', topics: ['Advanced Functions', 'Trigonometric Functions', 'Polar Coordinates', 'Vectors and Matrices', 'Limits and Continuity', 'Introduction to Calculus'] },
-  // Add college courses here once the owner confirms them.
+  // College lessons are listed as courses in courses.ts.
   { slug: 'college', short: 'College', name: 'College', topics: [] },
 ];
 
@@ -29,3 +29,11 @@ export const stages = [
   { name: 'High school', columns: 4, grades: grades.slice(9, 13) },
   { name: 'Higher education', columns: 1, grades: grades.slice(13) },
 ];
+
+export type CalculatorKind = 'basic' | 'scientific' | 'scientific-radians';
+
+/** Lessons from middle school up have a calculator. College starts in radians, as calculus needs. */
+export function calculatorFor(grade: string): CalculatorKind | undefined {
+  const stage = stages.findIndex((item) => item.grades.some(({ slug }) => slug === grade));
+  return ([undefined, 'basic', 'scientific', 'scientific-radians'] as const)[stage];
+}

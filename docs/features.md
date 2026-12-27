@@ -24,16 +24,29 @@ Use a Cal.com booking page embedded in `/book/`, with the owner's Stripe account
 **Members-only lessons.** The owner wants lessons to open only for logged-in people.
 - The website and its GitHub repository are both public. Lesson content must never be in either one.
 - Content is kept in `private/lessons/<grade>/<unit>-<lesson>.json`, which Git ignores. The local preview reads it through `site/astro.config.mjs`.
-- `site/src/data/units.ts` holds the public outline: unit titles, lesson titles, and goals. Every lesson listed there gets a page, so list one only when its content is ready.
+- `site/src/data/courses.ts` holds the public outline: courses, units, lesson titles, and goals. Each course belongs to a grade in `grades.ts`, so college can have several. Every lesson listed there gets a page, so list one only when its content is ready.
 - Mark sign-up and log-in links with `data-logged-out` and member links with `data-logged-in`. `BaseLayout` and `global.css` hide the wrong ones. This only tidies the page. It protects nothing.
 - `site/src/lib/lessons.ts` is the one place that fetches a lesson. It reads the `lessons` table in Supabase, which only logged-in people can read. In the preview, add `?view=draft` to a lesson address to see the private file before it is uploaded.
-- `npm run lessons` turns the private files into `private/supabase-setup.sql`. The owner pastes that into Supabase's SQL editor. Run it again after changing any lesson.
+- `npm run lessons` turns the private files into numbered scripts in `private/supabase/`. The owner pastes each into Supabase's SQL editor and runs them in order. After a lesson changes, only that course's files need running again.
+- Math in lesson files is plain text with a few marks, listed in `MathText.tsx`.
 - **Owner's decision:** every account, including Free, opens all reading lessons and their quizzes. Videos and tutoring features are for Pro and Premium only.
 - Never put a video link in a lesson file, because Free accounts can read the whole file. Paid videos need their own table with its own rule.
 - Until the setup script is run, the local preview shows logged-in people the private files instead.
 - Never commit the owner's workbooks, tutor manuals, or slides. The tutor manuals are marked not for students.
 
 The Grade 3 lessons come from the owner's own course: 8 units and 45 lessons. Each slide deck has the lesson and, in its notes, a video script that explains every wrong answer.
+
+The Calculus 1 lessons also come from the owner: 9 units and an extension, 63 lessons. They use the address `calculus-1` and belong to the `college` grade.
+
+Calculus 2 (`calculus-2`) was built the same way: 9 units and an extension, 57 lessons, also in the `college` grade. The owner's files had no tutor manual for Unit 4, so its key ideas and Try It answers were worked out for the site and still need the owner's check. Each college course has its own tile under Higher education, and the dashboard starts with the main course chosen at sign-up.
+
+**Learning path and dashboard**
+- `CoursePath.astro` draws a course as a stream of cards. Lessons open in any order. The first unfinished one is marked, to steer students into order.
+- `/learn/` is the dashboard. It shows only the courses in the grade the student registered in, and points to their next lesson. All other grades stay open under Courses, but do not steer students to them. The owner wants them to learn at their own level first.
+- People choose a grade at sign-up and can change it on My account. A chosen grade stays for 30 days, enforced by a trigger in `schema.sql`. The owner may change this rule later. Adding and deleting students is switched off in the database until the site offers it, and must not become a way around the rule.
+- `SideMenu.astro` is the menu for logged-in people. Add an item only when its page works.
+- A lesson is finished once all its quiz questions are answered, whatever the score. `site/src/lib/progress.ts` saves it.
+- **Owner's plan for later:** finishing units earns tokens for AI help, quizzes, and worksheets. Every grade stays open, but only the registered grade earns. Award tokens in the database, never in the browser: the browser sends the scores saved today, so a person could fake them.
 
 Each lesson is one file, so the explanation and its practice questions cannot disagree.
 
@@ -115,21 +128,24 @@ Free resources work without an account. Lessons need a login. Accounts also save
 
 **How it is connected:** `site/src/lib/supabase.ts` holds the project address and publishable key. `supabase/schema.sql` holds the tables and access rules, and its trigger saves the sign-up answers with the new account. Accounts work in the local preview only, because `ready` in `auth.ts` is off for the built site. Supabase's built-in email is for testing. Connect a proper email service before launch.
 
-**Database tables** (`attempts` is not built yet)
+**Database tables**
 
 | Table | Columns |
 |---|---|
-| `students` | `id`, `account_id`, `is_owner`, `nickname`, `age`, `age_recorded_on`, `grade`, `course`, `goal`, `confidence`, `styles`, `weekly_time`, `created_at` |
-| `attempts` | `id`, `student_id`, `lesson_id`, `score`, `total`, `completed_at` |
+| `students` | `id`, `account_id`, `is_owner`, `nickname`, `age`, `age_recorded_on`, `grade`, `grade_chosen_at`, `course`, `goal`, `confidence`, `styles`, `weekly_time`, `created_at` |
+| `progress` | `student_id`, `grade`, `lesson`, `score`, `total`, `completed_at`. One row per finished lesson, with the best score |
 
-- Turn on row-level security for both tables. A parent can only reach their own children and those children's attempts.
-- Deleting a parent deletes their children. Deleting a child deletes their attempts.
+- Turn on row-level security for both tables. A parent can only reach their own children and those children's progress.
+- Deleting a parent deletes their children. Deleting a child deletes their progress.
 - Test with two parent accounts that neither can read or change the other's data.
-- `delete-account` is a server function because removing a sign-in needs a secret key. It must take the user from their verified session, never from an ID sent by the browser.
+- **Closing an account:** My account has "Delete account". The account is locked at once by the database rules, and every device is logged out. For 14 days it can be reopened at `/restore/`, but only after logging in with a code or link from the account's email. A password alone is refused. After that an hourly job (`pg_cron`, in `schema.sql`) deletes the login, students, and progress for good.
+- When tokens exist: the email stays taken for the 14 days, but someone can sign up fresh afterward or use another email. Do not give free tokens just for signing up.
+- When Stripe exists: closing an account must also cancel the plan, and the customer details held by Stripe need their own deletion.
+- Supabase's own login records and backups can keep an email address for a while longer. The privacy policy must say so, after the adviser checks it.
 
 **Signed-out progress** stays in the browser, using lesson IDs and scores only. When a parent signs in, offer to add it to a child they choose.
 
-**Badges** are worked out from `attempts`, not stored:
+**Badges** are worked out from `progress`, not stored:
 - First lesson finished
 - Five different lessons finished
 - Perfect score
@@ -142,3 +158,20 @@ No daily streaks and no public rankings.
 ## Reviews
 
 One file per review: text, name as approved, relationship such as "Parent of a Grade 5 student", date, and `permission: true`. The build fails if permission is missing. With no reviews, the section does not appear.
+
+## Calculator
+
+- Every lesson from Grade 6 up has a pop-up calculator, chosen by the course's grade in `calculatorFor` (`grades.ts`). Middle school gets a basic one; high school and college get a scientific one. College starts in radians, high school in degrees.
+- **When the owner sends new lessons:** read each one and work out where a calculator helps and where it would do the thinking for the student. Then propose which lessons should have it. Until then, all of them do.
+
+## Account emails
+
+`npm run emails` writes the designs to `supabase/emails/`. The owner pastes them into Supabase by hand:
+
+| File | Supabase template |
+|---|---|
+| `confirm-sign-up.html` | Confirm sign up |
+| `reopen-code.html` | Magic link or OTP |
+| `reset-password.html` | Reset password |
+
+The logo and waves are in `supabase/emails/images/`, uploaded to a public Storage bucket named `brand`. Nothing private belongs in that bucket.

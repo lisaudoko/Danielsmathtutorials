@@ -12,12 +12,26 @@
 .lesson .steps li { flex: 1; max-width: 4.5rem; }
 .lesson .steps a { display: grid; place-items: center; min-height: 2.75rem; border-radius: var(--radius-small); background: var(--tint); color: var(--ink); font-size: 1rem; font-weight: 600; text-decoration: none; }
 .lesson .steps a:hover { background: var(--wash); }
-.lesson .steps a.before { background: #bfe5e8; }
-.lesson .steps a[aria-current] { background: var(--accent); color: #fff; }
+.lesson .steps a.before { background: var(--wash-strong); }
+.lesson .steps a[aria-current] { background: var(--accent); color: var(--on-accent); }
 
 .lesson .hook { margin-top: 1.25rem; padding: clamp(1.4rem, 4vw, 2.25rem); border-radius: 1.5rem; background: var(--night); color: #fff; }
 .lesson .hook p { font-size: clamp(1.25rem, 1.1rem + 0.7vw, 1.5rem); font-weight: 600; line-height: 1.4; }
 .lesson .hook .think { margin-top: 0.75rem; color: var(--aqua); font-size: 1.125rem; }
+
+.lesson .hook .note { margin-top: 0.75rem; color: #c4dfe6; font-size: 1.125rem; font-weight: 500; }
+
+/* Math: raised and lowered text, integral limits, and the small text under lim. */
+.lesson sup, .lesson sub { font-size: 0.72em; line-height: 0; }
+.lesson .integral { white-space: nowrap; }
+.lesson .integral > span { display: inline-flex; flex-direction: column; margin: 0 0.25em 0 0.1em; font-size: 0.68em; line-height: 1.15; vertical-align: middle; }
+.lesson .integral > span > span:last-child { margin-left: -0.35em; }
+.lesson .limit { white-space: nowrap; }
+
+.lesson .points { display: grid; gap: 0.6rem; margin: 0.9rem 0 0; padding-left: 1.4rem; }
+.lesson .points li::marker { color: var(--accent); }
+.lesson .saved button { min-height: 2.75rem; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.lesson .saved:not(:empty) { margin-bottom: 1rem; font-weight: 600; }
 
 .lesson .ideas { display: grid; gap: 1.75rem 2.5rem; margin-top: 2rem; }
 .lesson .ideas p { margin-top: 0.4rem; }
@@ -30,7 +44,7 @@
 .lesson figcaption { margin-top: 1rem; font-weight: 600; text-align: center; }
 
 .lesson .example { margin-top: 1.5rem; padding: clamp(1.25rem, 3.5vw, 2rem); border: 1px solid var(--rule); border-radius: 1.25rem; }
-.lesson .example.mistake { border-color: #f3d3b8; background: #fdf4ec; }
+.lesson .example.mistake { border-color: var(--retry-rule); background: var(--retry-wash); }
 .lesson .question { font-size: 1.35rem; font-weight: 600; line-height: 1.4; }
 .lesson .example ol { display: grid; gap: 0.75rem; margin: 1.25rem 0; padding-left: 1.5rem; }
 .lesson .example li::marker { color: var(--accent); font-weight: 700; }
@@ -48,11 +62,11 @@
 .lesson .options label:has(:disabled) { cursor: default; }
 .lesson .options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
 .lesson .options .letter { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--wash); font-size: 1rem; }
-.lesson .options label:has(:checked) .letter { background: var(--accent); color: #fff; }
+.lesson .options label:has(:checked) .letter { background: var(--accent); color: var(--on-accent); }
 .lesson .options .mark { flex: none; margin-left: auto; font-size: 1rem; }
-.lesson .options label.right { border-color: var(--correct); background: #e6f6ed; box-shadow: inset 0 0 0 1px var(--correct); }
+.lesson .options label.right { border-color: var(--correct); background: var(--correct-wash); box-shadow: inset 0 0 0 1px var(--correct); }
 .lesson .options .right .mark { color: var(--correct); }
-.lesson .options label.wrong { border-color: var(--rule); background: #fff; box-shadow: none; color: var(--ink-soft); }
+.lesson .options label.wrong { border-color: var(--rule); background: var(--paper); box-shadow: none; color: var(--ink-soft); }
 .lesson .options .wrong .mark { color: var(--retry); }
 .lesson .feedback { font-weight: 600; }
 .lesson .feedback:not(:empty) { margin-top: 1.1rem; }
@@ -82,5 +96,6 @@
   .lesson .options, .lesson .try { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 30rem) {
+  .lesson .steps ol { gap: 0.25rem; }
   .lesson .turn .button { width: 100%; }
 }

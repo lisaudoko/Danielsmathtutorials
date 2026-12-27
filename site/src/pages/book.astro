@@ -9,7 +9,7 @@ const steps = [
   { title: 'Start learning', text: 'Work one-on-one on the math that matters to you.' },
 ];
 ---
-<BaseLayout
+<BaseLayout menu="tutoring"
   title="Book Tutoring | Daniel's Math Tutorials"
   description="Book a one-on-one math tutoring session with Daniel."
   draft="The booking form is switched off until its calendar and payments are connected."
@@ -44,7 +44,7 @@ const steps = [
   .columns { display: grid; gap: 2.5rem 4rem; margin-top: 2.75rem; }
   ol { display: grid; gap: 1.5rem; margin: 1.5rem 0 0; padding: 0; list-style: none; counter-reset: step; }
   li { display: grid; grid-template-columns: 2.5rem 1fr; gap: 0 1rem; counter-increment: step; }
-  li::before { content: counter(step); display: grid; place-items: center; grid-row: span 2; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; }
+  li::before { content: counter(step); display: grid; place-items: center; grid-row: span 2; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; }
   li p { color: var(--ink-soft); }
   @media (min-width: 60rem) { .columns { grid-template-columns: 1.7fr 1fr; } }
 </style>

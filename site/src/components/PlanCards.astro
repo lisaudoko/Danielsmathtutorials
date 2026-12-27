@@ -41,7 +41,7 @@ import { plans, usd, yearlySaving } from '../data/plans';
       </section>
     ))}
   </div>
-  <p class="currency">Prices are in US dollars.</p>
+  <p class="currency">Prices are in US dollars.<br />All payments are processed by Stripe.</p>
 </div>
 
 <script>
@@ -62,16 +62,16 @@ import { plans, usd, yearlySaving } from '../data/plans';
 </script>
 
 <style>
-  fieldset { display: inline-flex; margin: 0 0 1.75rem; padding: 0.3rem; border: 1px solid var(--rule); border-radius: 99rem; background: #fff; }
+  fieldset { display: inline-flex; margin: 0 0 1.75rem; padding: 0.3rem; border: 1px solid var(--rule); border-radius: 99rem; background: var(--paper); }
   legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   label { position: relative; cursor: pointer; }
   input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   label span { display: grid; place-items: center; min-height: 2.75rem; padding: 0 1.4rem; border-radius: 99rem; font-weight: 600; }
-  input:checked + span { background: var(--accent); color: #fff; }
+  input:checked + span { background: var(--accent); color: var(--on-accent); }
   input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
 
   .plans { display: grid; gap: 1.25rem; }
-  section { display: flex; flex-direction: column; padding: clamp(1.5rem, 3vw, 2rem); border: 1px solid var(--rule); border-radius: 1.5rem; background: #fff; }
+  section { display: flex; flex-direction: column; padding: clamp(1.5rem, 3vw, 2rem); border: 1px solid var(--rule); border-radius: 1.5rem; background: var(--paper); }
   h3 { font-size: 1.5rem; }
   .summary { margin-top: 0.4rem; color: var(--ink-soft); }
   .price { margin-top: 1.25rem; font-size: 2.3rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; }

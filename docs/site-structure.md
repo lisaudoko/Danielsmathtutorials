@@ -21,7 +21,7 @@
 /404.html                     Page not found
 ```
 
-Grade addresses are `kindergarten`, `grade-1` to `grade-12`, and `college`.
+Grade addresses are `kindergarten`, `grade-1` to `grade-12`, and `college`. College courses have their own, such as `calculus-1` and `calculus-2`. `/learn/` is the dashboard for logged-in people.
 
 **Main menu:** Lessons, Free Resources, Tutoring, Plans, About, Log in, and a Sign up button.
 **Footer:** the same pages in groups, plus Contact, Privacy, and Terms once they exist.
@@ -60,7 +60,7 @@ Real background, teaching approach, and photo, all from `questions.md`.
 ### Account
 - **Signed out:** sign in, create an account, reset password.
 - **Signed in:** each child's nickname, grade, recent practice, and badges, plus "Continue practising".
-- **Settings:** add, edit, or remove a child; download data; delete account.
+- **Settings:** add, edit, or remove a child; download data; delete account. Closed accounts are reopened at `/restore/`.
 
 ## Code folders
 

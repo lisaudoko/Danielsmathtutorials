@@ -30,6 +30,18 @@ img { display: block; max-width: 100%; height: auto; }
 /* Mark anything only for visitors with data-logged-out, or only for members with data-logged-in. */
 .logged-in [data-logged-out], html:not(.logged-in) [data-logged-in] { display: none !important; }
 
+/* Pages with the side menu. Visitors see the normal header instead. */
+.frame { flex: 1; display: flex; flex-direction: column; }
+@media (min-width: 62rem) {
+  .logged-in .with-menu > header { display: none; }
+  .logged-in .with-menu .frame { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); }
+  .menu-closed.logged-in .with-menu .frame { grid-template-columns: 4.75rem minmax(0, 1fr); }
+  .logged-in .with-menu main { padding-top: 2rem; }
+}
+@media (max-width: 61.99rem) {
+  .logged-in .with-menu { padding-bottom: 4.6rem; }
+}
+
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 .wrap { width: 100%; max-width: var(--page); margin-inline: auto; padding-inline: 1.25rem; }
@@ -50,7 +62,7 @@ img { display: block; max-width: 100%; height: auto; }
   border: 1px solid var(--accent);
   border-radius: var(--radius-small);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font: inherit;
   font-weight: 600;
   text-decoration: none;
@@ -58,7 +70,7 @@ img { display: block; max-width: 100%; height: auto; }
   transition: background-color 0.15s;
 }
 .button:hover { background: var(--accent-dark); }
-.button.quiet { background: #fff; color: var(--accent); }
+.button.quiet { background: var(--paper); color: var(--accent); }
 .button.quiet:hover { background: var(--wash); }
 
 /* Shared by the booking, login and sign-up forms. */
@@ -70,7 +82,7 @@ img { display: block; max-width: 100%; height: auto; }
   padding: 0.6rem 0.8rem;
   border: 1px solid var(--control-border);
   border-radius: var(--radius-small);
-  background: #fff;
+  background: var(--paper);
   color: var(--ink);
   font: inherit;
 }
@@ -79,8 +91,10 @@ img { display: block; max-width: 100%; height: auto; }
   .form.two .full { grid-column: 1 / -1; }
 }
 
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 .skip { position: absolute; left: -999rem; }
-.skip:focus { left: 1rem; top: 1rem; z-index: 1; padding: 0.5rem 1rem; background: #fff; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 1; padding: 0.5rem 1rem; background: var(--paper); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

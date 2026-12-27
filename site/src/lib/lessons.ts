@@ -1,3 +1,4 @@
+import { leaveIfClosed } from './account';
 import { supabase } from './supabase';
 
 export interface Check {
@@ -41,9 +42,12 @@ export interface Figure {
 }
 
 export interface Lesson {
-  hook: { text: string; think: string };
+  /** Grade 3 lessons ask something to think about. Calculus lessons add a note. */
+  hook: { text: string; think?: string; note?: string };
   ideas: { title: string; text: string; example: string }[];
-  figure: Figure;
+  /** Facts to remember, listed under the ideas. */
+  points?: string[];
+  figure?: Figure;
   examples: Example[];
   checks: Check[];
   tryIt: { question: string; answer: string }[];
@@ -68,9 +72,10 @@ export async function loadLesson(grade: string, id: string): Promise<Lesson | nu
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
   const { data, error } = await supabase.from('lessons').select('content').eq('grade', grade).eq('id', id).single();
-  // Local preview only: PGRST205 means supabase-setup.sql has not been run yet.
-  if (import.meta.env.DEV && error?.code === 'PGRST205') {
-    console.warn('The lessons table is missing in Supabase, so this lesson came from the private folder.');
+  if (error) await leaveIfClosed();
+  // Local preview only: the lesson, or the whole table, is not in Supabase yet.
+  if (import.meta.env.DEV && (error?.code === 'PGRST205' || error?.code === 'PGRST116')) {
+    console.warn('This lesson is not in Supabase yet, so it came from the private folder.');
     return privateFile(grade, id);
   }
   if (error) throw error;

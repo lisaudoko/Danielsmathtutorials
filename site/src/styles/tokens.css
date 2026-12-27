@@ -9,11 +9,66 @@
   --aqua: #6fe3d6;
   --accent: #0a6c86;
   --accent-dark: #075066;
+  /* Words and marks on top of --accent or --green. */
+  --on-accent: #ffffff;
   --green: #0b7d60;
+  --wash-strong: #bfe5e8;
+  --correct-wash: #e6f6ed;
+  --retry-wash: #fdf4ec;
+  --retry-rule: #f3d3b8;
   --correct: #166534;
   --retry: #9a3412;
   --control-border: #6a8796;
   --radius: 1rem;
   --radius-small: 0.65rem;
   --page: 75rem;
+
+  /* Lesson pictures. Lesson files use these names. */
+  --pic-gold: #4cc7d2;
+  --pic-gold-fill: #4cc7d2;
+  --pic-teal: #0a6c86;
+  --pic-coral: #cf3f35;
+  --pic-green: #17845b;
+  --pic-violet: #5b5fc7;
+  --pic-soft: #44606f;
+  --pic-soft-fill: #cddce2;
+  --pic-ink: #0b2a3b;
+  --pic-white: #ffffff;
+  --pic-panel: #eff8f8;
+}
+
+/* Dark mode. Screen only, so pages always print dark on white. */
+@media screen {
+  [data-theme='dark'] {
+    color-scheme: dark;
+    --paper: #071a26;
+    --tint: #0d2735;
+    --wash: #143747;
+    --wash-strong: #1d5468;
+    --rule: #28495a;
+    --ink: #e8f3f6;
+    --ink-soft: #a9c3cd;
+    --night: #0e3b53;
+    --accent: #63cbdf;
+    --accent-dark: #93dfec;
+    --on-accent: #05202d;
+    --green: #4fcf9f;
+    --correct: #7ddba0;
+    --correct-wash: #12382c;
+    --retry: #f5a97f;
+    --retry-wash: #2f241c;
+    --retry-rule: #6b4a30;
+    --control-border: #7f9fae;
+
+    --pic-gold-fill: #1a6674;
+    --pic-teal: #63cbdf;
+    --pic-coral: #ff8a7d;
+    --pic-green: #5fd3a0;
+    --pic-violet: #a3a6f5;
+    --pic-soft: #9db8c4;
+    --pic-soft-fill: #2a4757;
+    --pic-ink: #e8f3f6;
+    --pic-white: #071a26;
+    --pic-panel: #0d2735;
+  }
 }

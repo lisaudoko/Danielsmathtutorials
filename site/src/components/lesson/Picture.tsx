@@ -1,18 +1,18 @@
 import type { Figure } from '../../lib/lessons';
 
-// Named in the lesson files, so the look can change here without editing lessons.
+// Named in the lesson files. The colors are in tokens.css, for light and dark.
 const colors: Record<string, string> = {
-  gold: '#4cc7d2',
-  teal: '#0a6c86',
-  coral: '#cf3f35',
-  green: '#17845b',
-  violet: '#5b5fc7',
-  soft: '#44606f',
-  ink: '#0b2a3b',
-  white: '#ffffff',
-  panel: '#eff8f8',
+  gold: 'var(--pic-gold)',
+  teal: 'var(--pic-teal)',
+  coral: 'var(--pic-coral)',
+  green: 'var(--pic-green)',
+  violet: 'var(--pic-violet)',
+  soft: 'var(--pic-soft)',
+  ink: 'var(--pic-ink)',
+  white: 'var(--pic-white)',
+  panel: 'var(--pic-panel)',
 };
-const fillColor = (name: string) => (name === 'soft' ? '#cddce2' : colors[name]);
+const fillColor = (name: string) => (name === 'soft' || name === 'gold' ? `var(--pic-${name}-fill)` : colors[name]);
 const textColor = (name: string) => (name === 'gold' ? colors.teal : colors[name]);
 
 export default function Picture({ figure }: { figure: Figure }) {

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadLesson, type Lesson } from '../../lib/lessons';
+import { saveLesson } from '../../lib/progress';
+import type { CalculatorKind } from '../../data/grades';
+import Calculator from './Calculator';
+import MathText, { plain } from './MathText';
 import Picture from './Picture';
 import QuickCheck from './QuickCheck';
 import './lesson.css';
@@ -8,11 +12,12 @@ interface Props {
   grade: string;
   id: string;
   next?: { href: string; title: string };
+  calculator?: CalculatorKind;
 }
 
 type State = { status: 'checking' | 'locked' | 'failed' } | { status: 'open'; lesson: Lesson };
 
-export default function LessonView({ grade, id, next }: Props) {
+export default function LessonView({ grade, id, next, calculator }: Props) {
   const [state, setState] = useState<State>({ status: 'checking' });
   const address = `/lessons/${grade}/${id}/`;
 
@@ -30,7 +35,12 @@ export default function LessonView({ grade, id, next }: Props) {
 
   switch (state.status) {
     case 'open':
-      return <LessonPages lesson={state.lesson} next={next} />;
+      return (
+        <>
+          <LessonPages lesson={state.lesson} grade={grade} id={id} next={next} />
+          {calculator && <Calculator kind={calculator} />}
+        </>
+      );
     case 'failed':
       return <p className="locked" role="alert">This lesson could not be loaded. Please refresh the page to try again.</p>;
     case 'locked':
@@ -58,7 +68,7 @@ function Locked({ next }: { next: string }) {
   );
 }
 
-function LessonPages({ lesson, next }: { lesson: Lesson; next?: Props['next'] }) {
+function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
   const titles = [
     'Key ideas',
     ...lesson.examples.map((example) => (example.mistake ? `Common mistake: ${example.title}` : example.title)),
@@ -70,6 +80,7 @@ function LessonPages({ lesson, next }: { lesson: Lesson; next?: Props['next'] })
   const [page, setPage] = useState(fromAddress);
   const [results, setResults] = useState<Record<number, boolean>>({});
   const [round, setRound] = useState(0);
+  const [saving, setSaving] = useState<'' | 'saving' | 'saved' | 'failed'>('');
   const top = useRef<HTMLDivElement>(null);
   const practice = lesson.examples.length + 1;
   const total = lesson.checks.length;
@@ -86,49 +97,64 @@ function LessonPages({ lesson, next }: { lesson: Lesson; next?: Props['next'] })
     return () => removeEventListener('hashchange', change);
   }, []);
 
+  // The lesson counts as finished once every quiz question is answered.
+  const finished = answered === total;
+  function save() {
+    setSaving('saving');
+    saveLesson(grade, id, score, total).then((saved) => setSaving(saved ? 'saved' : ''), () => setSaving('failed'));
+  }
+  useEffect(() => { if (finished) save(); }, [finished]);
+
   const example = lesson.examples[page - 1];
 
   return (
-    <div className="lesson" ref={top} tabIndex={-1} aria-label={`Page ${page + 1} of ${titles.length}: ${titles[page]}`} role="group">
+    <div className="lesson" ref={top} tabIndex={-1} aria-label={`Page ${page + 1} of ${titles.length}: ${plain(titles[page])}`} role="group">
       <nav className="steps" aria-label="Lesson pages">
         <ol>
           {titles.map((title, i) => (
             <li key={title}>
-              <a href={`#${i + 1}`} aria-current={i === page ? 'step' : undefined} aria-label={`Page ${i + 1}: ${title}`} className={i < page ? 'before' : ''}>{i + 1}</a>
+              <a href={`#${i + 1}`} aria-current={i === page ? 'step' : undefined} aria-label={`Page ${i + 1}: ${plain(title)}`} className={i < page ? 'before' : ''}>{i + 1}</a>
             </li>
           ))}
         </ol>
       </nav>
 
-      <h2>{titles[page]}</h2>
+      <h2><MathText text={titles[page]} /></h2>
 
       {page === 0 && (
         <>
           <div className="hook">
             <p>{lesson.hook.text}</p>
-            <p className="think">Think: {lesson.hook.think.charAt(0).toLowerCase() + lesson.hook.think.slice(1)}</p>
+            {lesson.hook.think && <p className="think">Think: {lesson.hook.think.charAt(0).toLowerCase() + lesson.hook.think.slice(1)}</p>}
+            {lesson.hook.note && <p className="note"><MathText text={lesson.hook.note} /></p>}
           </div>
           <div className="ideas">
             {lesson.ideas.map((idea) => (
               <div key={idea.title}>
-                <h3>{idea.title}</h3>
-                <p>{idea.text}</p>
-                <p className="math">{idea.example}</p>
+                <h3><MathText text={idea.title} /></h3>
+                <p><MathText text={idea.text} /></p>
+                <p className="math"><MathText text={idea.example} /></p>
               </div>
             ))}
           </div>
-          {lesson.figure.intro && <Picture figure={lesson.figure} />}
+          {lesson.figure?.intro && <Picture figure={lesson.figure} />}
+          {lesson.points && (
+            <>
+              <h3 className="more">Remember</h3>
+              <ul className="points">{lesson.points.map((point) => <li key={point}><MathText text={point} /></li>)}</ul>
+            </>
+          )}
           <p className="extra">Prefer to watch? <a href="/pricing/" data-upgrade="video">See the video lesson</a></p>
         </>
       )}
 
       {example && (
         <>
-          {example.picture && <Picture figure={lesson.figure} />}
+          {example.picture && lesson.figure && <Picture figure={lesson.figure} />}
           <div className={`example ${example.mistake ? 'mistake' : ''}`}>
-            <p className="question">{example.question}</p>
-            <ol>{example.steps.map((step) => <li key={step}>{step}</li>)}</ol>
-            <p className="answer">Answer: <strong>{example.answer}</strong></p>
+            <p className="question"><MathText text={example.question} /></p>
+            <ol>{example.steps.map((step) => <li key={step}><MathText text={step} /></li>)}</ol>
+            <p className="answer">Answer: <strong><MathText text={example.answer} /></strong></p>
           </div>
         </>
       )}
@@ -144,8 +170,13 @@ function LessonPages({ lesson, next }: { lesson: Lesson; next?: Props['next'] })
             onDone={(firstTry) => setResults((previous) => ({ ...previous, [i]: firstTry }))}
           />
         ))}
-        <p className="score" role="status">{answered === total && `You got ${score} of ${total} right on the first try.`}</p>
-        {answered === total && (
+        <p className="score" role="status">{finished && `You got ${score} of ${total} right on the first try.`}</p>
+        <p className="saved" role="status">
+          {saving === 'saving' && 'Saving...'}
+          {saving === 'saved' && 'Lesson finished and saved.'}
+          {saving === 'failed' && <>Your result could not be saved. <button type="button" onClick={save}>Try again</button></>}
+        </p>
+        {finished && (
           <div className="after">
             <button className="button quiet" type="button" onClick={() => { setResults({}); setRound(round + 1); top.current?.scrollIntoView(); }}>
               Try the quiz again
@@ -157,14 +188,14 @@ function LessonPages({ lesson, next }: { lesson: Lesson; next?: Props['next'] })
 
       {page === titles.length - 1 && (
         <>
-          <ul className="recap">{lesson.recap.map((point) => <li key={point}>{point}</li>)}</ul>
+          <ul className="recap">{lesson.recap.map((point) => <li key={point}><MathText text={point} /></li>)}</ul>
           <h3 className="more">More practice on paper</h3>
           <p className="lead">Show your work, then check your answer.</p>
           <ol className="try">
             {lesson.tryIt.map((item) => (
               <li key={item.question}>
-                <p>{item.question}</p>
-                <details><summary>Show answer</summary><strong>{item.answer}</strong></details>
+                <p><MathText text={item.question} /></p>
+                <details><summary>Show answer</summary><strong><MathText text={item.answer} /></strong></details>
               </li>
             ))}
           </ol>
@@ -173,7 +204,7 @@ function LessonPages({ lesson, next }: { lesson: Lesson; next?: Props['next'] })
 
       <div className="turn">
         {page > 0 && <a className="button quiet" href={`#${page}`}>Back</a>}
-        {page < titles.length - 1 && <a className="button forward" href={`#${page + 2}`}>Next: {titles[page + 1]}</a>}
+        {page < titles.length - 1 && <a className="button forward" href={`#${page + 2}`}>Next: <MathText text={titles[page + 1]} /></a>}
         {page === titles.length - 1 && next && <a className="button forward" href={next.href}>Next lesson: {next.title}</a>}
       </div>
     </div>
