@@ -1,0 +1,32 @@
+---
+import Waves from './Waves.astro';
+interface Props {
+  heading: string;
+  text: string;
+}
+const { heading, text } = Astro.props;
+---
+<div class="auth">
+  <div class="side">
+    <div>
+      <h2>{heading}</h2>
+      <p>{text}</p>
+    </div>
+    <Waves colors={['#0a4f6b', '#0e7f8c', '#6fe3d6']} />
+  </div>
+  <div class="main"><slot /></div>
+</div>
+
+<style>
+  .auth { display: grid; overflow: hidden; border: 1px solid var(--rule); border-radius: 1.5rem; background: #fff; }
+  .side { display: none; }
+  .main { padding: clamp(1.5rem, 5vw, 3.5rem); }
+  .main :global(h1) { font-size: 2.1rem; }
+  @media (min-width: 58rem) {
+    .auth { grid-template-columns: 1fr 1.5fr; min-height: 40rem; }
+    .side { display: flex; flex-direction: column; justify-content: space-between; background: var(--night); color: #fff; }
+    .side > div { padding: 3.5rem 2.75rem 2rem; }
+    .side p { margin-top: 1rem; color: #cfe8ec; font-size: 1.125rem; }
+    .side :global(svg) { height: 15rem; }
+  }
+</style>

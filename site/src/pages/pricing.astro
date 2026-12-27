@@ -1,0 +1,22 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PlanCards from '../components/PlanCards.astro';
+---
+<BaseLayout
+  title="Plans | Daniel's Math Tutorials"
+  description="Compare the Free, Pro and Premium plans."
+  draft="Prices and features are placeholders, and payment is not connected yet."
+>
+  <div class="wrap">
+    <div class="page-head">
+      <h1>Choose your plan</h1>
+      <p>Start free, and upgrade when you want more.</p>
+    </div>
+    <div class="cards"><h2 class="sr">Plans</h2><PlanCards /></div>
+  </div>
+</BaseLayout>
+
+<style>
+  .cards { margin-top: 2.25rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>

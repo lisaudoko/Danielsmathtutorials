@@ -1,0 +1,95 @@
+# Questions for the owner
+
+Write your answer after "Answer:". Short answers are fine. Until one is filled in, Claude uses the default.
+
+## Already decided
+
+- The name is Daniel's Math Tutorials, with an s. The web address is danielsmathtutorials.com.
+- Rebuild the site cleanly, reusing the useful parts of the old one.
+- Families choose a time and pay when booking.
+- Include worksheets, lessons with practice, student accounts, prices, and reviews.
+- The old site's statistics were placeholders and must not be used.
+- The site also serves college students, so it must look mature and official.
+- It stays very similar to the original site and has multiple pages.
+- Login, user management, paid subscription tiers, and premium videos come later. The owner will guide each page.
+
+## Needed before the Plans page can go live
+
+**16. Which tiers do you want, what does each include, and what does each cost?** Monthly, yearly, or both? Is there a free trial?
+Default: the placeholders in `site/src/data/plans.ts`.
+Answer: Free, Pro, and Premium. Pro and Premium are monthly or yearly, in USD, through Stripe. Final prices and features are still to come.
+
+**17. Where are your videos now, and roughly how many are there and how long?**
+Default: no video service is chosen.
+Answer:
+
+**18. Which college courses do you tutor?** For example Statistics, Calculus I to III, Linear Algebra.
+Default: say "college math courses" without listing any.
+Answer:
+
+## Needed before tutoring pages can go live
+
+**1. What do you charge, for how long, and in what currency?**
+Default: build the page, but keep it unpublished.
+Answer:
+
+**2. Is tutoring online, in person, or both? If in person, where?**
+Default: online.
+Answer:
+
+**3. Which days and hours are you available, and in which time zone?**
+Default: none. Booking stays switched off.
+Answer:
+
+**4. What is your cancellation and refund policy?**
+Default: none. Booking stays switched off.
+Answer:
+
+**5. What email address, and phone number if any, should appear publicly?**
+Default: none is published.
+Answer:
+
+## Needed before the About page can go live
+
+**6. Who does the tutoring, and what is their real background?** Include experience, qualifications, and why they teach. Is the old story about finding math hard at school true?
+Default: describe how the tutoring works and make no personal claims.
+Answer:
+
+**7. Do you have a photo of the tutor you would like to use?**
+Default: no photo. Do not use a stock photo as if it were the tutor.
+Answer:
+
+**8. Do you have real reviews and permission to publish them?**
+Default: leave the reviews section off the site.
+Answer:
+
+## Needed before accounts can go live
+
+**9. Which country are you in, and where do your students live?** This decides which children's privacy rules apply.
+Default: plan for United States rules, which include COPPA for children under 13.
+Answer:
+
+**10. Are you happy with parent-owned accounts?** A parent signs in and adds each child by nickname and grade. Children have no email or password of their own.
+Default: yes.
+Answer:
+
+## Helpful at any time
+
+**11. What is your web address, and is the old site live on it now?**
+Answer:
+
+**12. Which grades do most of your students come from?** These get full lessons first.
+Default: Grades 3, 4, and 5.
+Answer:
+
+**13. Which curriculum do your students follow?**
+Default: the grade and topic list in `content.md`, using US terms and spelling.
+Answer:
+
+**14. Do you have a logo or colors you want to keep?**
+Default: use `design.md`.
+Answer:
+
+**15. What monthly budget do you have for services?**
+Default: start on free plans and ask before any upgrade.
+Answer:

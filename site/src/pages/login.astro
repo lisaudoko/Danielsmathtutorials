@@ -1,0 +1,27 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AuthShell from '../components/AuthShell.astro';
+import ProviderButtons from '../components/ProviderButtons.astro';
+import { auth } from '../data/auth';
+---
+<BaseLayout title="Log In | Daniel's Math Tutorials" description="Log in to your account." draft="Login is switched off until accounts are connected.">
+  <div class="wrap">
+    <AuthShell heading="Welcome back" text="Log in to pick up where you left off.">
+      <h1>Log in</h1>
+      <p>New here? <a href="/signup/">Sign up free</a></p>
+      <form method="post">
+        <fieldset class="form" disabled={!auth.ready} aria-label="Login details">
+          <ProviderButtons />
+          <label>Email <input name="email" type="email" autocomplete="email" required /></label>
+          <label>Password <input name="password" type="password" autocomplete="current-password" required /></label>
+          <button class="button" type="submit">Log in</button>
+        </fieldset>
+      </form>
+    </AuthShell>
+  </div>
+</BaseLayout>
+
+<style>
+  p { margin-top: 0.5rem; color: var(--ink-soft); }
+  form { max-width: 28rem; margin-top: 1.75rem; }
+</style>

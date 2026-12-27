@@ -1,0 +1,21 @@
+---
+// A quiet invitation at the end of a page. Use it once per page, and never as a pop-up.
+interface Props {
+  title: string;
+  text: string;
+}
+const { title, text } = Astro.props;
+---
+<aside class="no-print">
+  <div>
+    <h2>{title}</h2>
+    <p>{text}</p>
+  </div>
+  <a class="button" href="/signup/">Sign up free</a>
+</aside>
+
+<style>
+  aside { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem 2rem; margin-top: 3.5rem; padding: clamp(1.4rem, 3.5vw, 2.25rem); border-radius: var(--radius); background: var(--wash); }
+  h2 { font-size: 1.4rem; }
+  p { margin-top: 0.35rem; color: var(--ink-soft); }
+</style>

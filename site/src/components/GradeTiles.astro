@@ -1,0 +1,39 @@
+---
+import { grades, stages } from '../data/grades';
+
+// From shallow green to deep ocean blue as the math advances. All are dark enough for white text.
+const colors = [
+  '#15803d', '#0f7f50', '#0b7d60', '#0a7a6c', '#0b7776', '#0c7480', '#0d7089',
+  '#0b6a94', '#0a639c', '#0b5a9c', '#0d4f94', '#103f87', '#123377', '#06324b',
+];
+---
+<div class="stages">
+  {stages.map((stage) => (
+    <section>
+      <h2>{stage.name}</h2>
+      <div class="tiles">
+        {stage.grades.map((grade) => {
+          const [, name, course] = grade.name.match(/^(.*?)(?: \((.*)\))?$/)!;
+          return (
+            <a href={`/lessons/${grade.slug}/`}>
+              <span class="mark" style={`background: ${colors[grades.indexOf(grade)]}`} aria-hidden="true">{grade.slug === 'college' ? '∫' : grade.short}</span>
+              <span>{name}{course && <small>{course}</small>}</span>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  ))}
+</div>
+
+<style>
+  .stages { display: grid; gap: 2.5rem; }
+  h2 { font-size: 1.3rem; }
+  .tiles { display: grid; gap: 0.9rem; margin-top: 0.9rem; }
+  a { display: flex; align-items: center; gap: 1rem; min-height: 4.75rem; padding: 0.8rem 1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; color: var(--ink); font-size: 1.125rem; font-weight: 700; line-height: 1.25; text-decoration: none; }
+  a:hover { border-color: var(--accent); background: var(--tint); color: var(--accent); }
+  .mark { display: grid; place-items: center; flex: none; width: 3rem; height: 3rem; border-radius: 0.45rem; color: #fff; font-size: 1.25rem; }
+  small { display: block; color: var(--ink-soft); font-size: 1rem; font-weight: 500; }
+  @media (min-width: 36rem) { .tiles { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 60rem) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>

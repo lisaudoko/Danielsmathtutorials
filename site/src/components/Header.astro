@@ -1,0 +1,66 @@
+---
+import { business } from '../data/business';
+
+const links = [
+  { href: '/lessons/', label: 'Lessons' },
+  { href: '/resources/', label: 'Free Resources' },
+  { href: '/book/', label: 'Tutoring' },
+  { href: '/pricing/', label: 'Plans' },
+  { href: '/about/', label: 'About' },
+];
+const path = Astro.url.pathname;
+---
+<header>
+  <div class="wrap">
+    <a class="brand" href="/">
+      <img src="/favicon.svg" alt="" width="40" height="40" />
+      <span>{business.name}</span>
+    </a>
+    <nav id="main-nav" aria-label="Main">
+      {links.map((link) => (
+        <a href={link.href} aria-current={path.startsWith(link.href) ? 'page' : undefined}>{link.label}</a>
+      ))}
+      <a class="login" href="/login/" aria-current={path === '/login/' ? 'page' : undefined}>Log in</a>
+    </nav>
+    <a class="button" href="/signup/">Sign up</a>
+    <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="main-nav" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+    </button>
+  </div>
+</header>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('.menu')!;
+  const nav = document.querySelector<HTMLElement>('#main-nav')!;
+  button.hidden = false;
+  nav.classList.add('collapsible');
+  button.addEventListener('click', () => {
+    const open = nav.classList.toggle('open');
+    button.setAttribute('aria-expanded', String(open));
+  });
+</script>
+
+<style>
+  header { border-bottom: 1px solid var(--rule); background: #fff; }
+  .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.75rem; min-height: 4.5rem; padding-block: 0.6rem; }
+  .brand { display: flex; align-items: center; gap: 0.65rem; color: var(--ink); font-size: 1.2rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; text-decoration: none; }
+  nav { display: flex; flex: 1; align-items: center; gap: 0.25rem; margin-left: 1.5rem; }
+  nav a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.75rem; color: var(--ink); font-size: 1rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  nav a:hover { color: var(--accent); }
+  nav a[aria-current] { color: var(--accent); box-shadow: inset 0 -3px var(--accent); }
+  .login { margin-left: auto; }
+  .button { min-height: 2.75rem; padding: 0.4rem 1.2rem; white-space: nowrap; }
+  .menu { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--radius-small); background: transparent; color: var(--ink); cursor: pointer; }
+  .menu:hover { background: var(--wash); }
+  .menu svg { width: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+  @media (min-width: 60.01rem) { .menu { display: none; } }
+  @media (max-width: 60rem) {
+    .brand { flex: 1; font-size: 1.1rem; }
+    nav { order: 3; flex: 0 0 100%; flex-direction: column; align-items: stretch; margin: 0.6rem 0 0; border-top: 1px solid var(--rule); }
+    nav a { min-height: 3rem; padding: 0; border-bottom: 1px solid var(--rule); }
+    nav a[aria-current] { box-shadow: none; }
+    .login { margin-left: 0; }
+    nav.collapsible:not(.open) { display: none; }
+  }
+</style>

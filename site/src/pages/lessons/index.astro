@@ -1,0 +1,17 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import GradeTiles from '../../components/GradeTiles.astro';
+---
+<BaseLayout title="Lessons by Grade | Daniel's Math Tutorials" description="Choose a grade from kindergarten to college to see its math topics.">
+  <div class="wrap">
+    <div class="page-head">
+      <h1>Choose your grade level</h1>
+      <p>Select a grade to see the math topics it covers.</p>
+    </div>
+    <div class="levels"><GradeTiles /></div>
+  </div>
+</BaseLayout>
+
+<style>
+  .levels { margin-top: 2.75rem; }
+</style>

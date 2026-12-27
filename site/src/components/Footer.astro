@@ -1,0 +1,41 @@
+---
+import { business } from '../data/business';
+const groups = [
+  { title: 'Learn', links: [['/lessons/', 'Lessons by grade'], ['/resources/', 'Free resources'], ['/book/', 'Tutoring']] },
+  { title: 'Account', links: [['/signup/', 'Sign up'], ['/login/', 'Log in'], ['/pricing/', 'Plans']] },
+  { title: 'Company', links: [['/about/', 'About']] },
+];
+---
+<footer>
+  <div class="wrap">
+    <div class="about">
+      <strong>{business.name}</strong>
+      <p>Math lessons, resources and tutoring from kindergarten to college.</p>
+    </div>
+    {groups.map((group) => (
+      <div>
+        <h2>{group.title}</h2>
+        <ul>{group.links.map(([href, label]) => <li><a href={href}>{label}</a></li>)}</ul>
+      </div>
+    ))}
+    <p class="copyright">© {new Date().getFullYear()} {business.name}</p>
+  </div>
+</footer>
+
+<style>
+  footer { background: var(--night); color: #fff; }
+  .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem 2.5rem; padding-block: 3rem 2rem; }
+  .about, .copyright { grid-column: 1 / -1; }
+  strong { font-size: 1.2rem; letter-spacing: -0.02em; }
+  p { max-width: 32ch; margin-top: 0.5rem; color: #c4dfe6; font-size: 1rem; }
+  h2 { font-size: 1rem; letter-spacing: 0; }
+  ul { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+  a { display: inline-block; padding-block: 0.4rem; color: #c4dfe6; font-size: 1rem; text-decoration: none; }
+  a:hover { color: #fff; text-decoration: underline; }
+  a:focus-visible { outline-color: #fff; }
+  .copyright { max-width: none; margin: 0; padding-top: 1.25rem; border-top: 1px solid #2a5f7a; }
+  @media (min-width: 52rem) {
+    .wrap { grid-template-columns: 2fr 1fr 1fr 1fr; }
+    .about { grid-column: auto; }
+  }
+</style>

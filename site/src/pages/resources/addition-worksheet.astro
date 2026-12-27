@@ -1,0 +1,50 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PrintButton from '../../components/PrintButton.astro';
+
+// The first ten need no carrying. The last ten do. Answers are calculated, not typed.
+const problems = [
+  [12, 25], [31, 46], [24, 53], [40, 38], [62, 17], [15, 74], [51, 28], [33, 44], [70, 19], [82, 16],
+  [27, 15], [38, 24], [49, 36], [56, 27], [18, 65], [45, 45], [67, 28], [74, 58], [89, 34], [96, 77],
+];
+---
+<BaseLayout title="Addition Worksheet | Daniel's Math Tutorials" description="A free printable worksheet with 20 two-digit addition problems and an answer key.">
+  <div class="wrap">
+    <a class="back no-print" href="/resources/">All resources</a>
+    <h1>Two-digit addition</h1>
+    <p class="no-print">The answer key prints on its own page.</p>
+    <PrintButton />
+    <div class="panel sheet">
+      <p class="name">Name: <span></span></p>
+      <ol>{problems.map(([a, b]) => <li>{a} + {b} = <span class="blank"></span></li>)}</ol>
+    </div>
+    <details class="panel key">
+      <summary>Answer key</summary>
+      <ol>{problems.map(([a, b]) => <li>{a} + {b} = <strong>{a + b}</strong></li>)}</ol>
+    </details>
+  </div>
+</BaseLayout>
+
+<script>
+  // Open the answer key while printing so it is always included.
+  const key = document.querySelector<HTMLDetailsElement>('.key')!;
+  let wasOpen = false;
+  window.addEventListener('beforeprint', () => { wasOpen = key.open; key.open = true; });
+  window.addEventListener('afterprint', () => { key.open = wasOpen; });
+</script>
+
+<style>
+  .back { display: inline-block; padding-block: 0.6rem; font-weight: 600; }
+  .wrap > p { margin-block: 0.75rem 1.5rem; color: var(--ink-soft); }
+  .panel { margin-top: 1.5rem; }
+  .name span, .blank { display: inline-block; border-bottom: 1.5px solid var(--ink); }
+  .name span { width: min(16rem, 60%); }
+  .blank { width: 4rem; }
+  ol { display: grid; gap: 1.5rem 3rem; margin: 1.75rem 0 0; padding-left: 2.25rem; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+  summary { font-size: 1.2rem; font-weight: 700; cursor: pointer; }
+  @media (min-width: 40rem) { ol { grid-template-columns: 1fr 1fr; } }
+  @media print {
+    ol { grid-template-columns: 1fr 1fr; gap: 0.42in 0.5in; }
+    .key { break-before: page; }
+  }
+</style>

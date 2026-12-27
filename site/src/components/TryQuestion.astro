@@ -1,0 +1,176 @@
+---
+// Every answer here was worked by hand:
+// 3 of 4 parts = 3/4; slope (3 - 1) / (4 - 1) = 2/3; integral of x^2 from 0 to 1 = 1/3.
+const questions = [
+  {
+    id: 'elementary',
+    label: 'Elementary',
+    answer: '3/4',
+    prompt: 'What fraction of the bar is shaded?',
+    hint: 'Count all the equal parts for the bottom number.',
+    solution: 'There are 4 equal parts and 3 are shaded, so the fraction is 3/4.',
+  },
+  {
+    id: 'high-school',
+    label: 'High school',
+    answer: '2/3',
+    prompt: 'What is the slope of the line through (1, 1) and (4, 3)?',
+    hint: 'Divide the change in y by the change in x.',
+    solution: 'The slope is (3 − 1) / (4 − 1) = 2/3.',
+  },
+  {
+    id: 'college',
+    label: 'College',
+    answer: '1/3',
+    prompt: 'What is the area under y = x² from x = 0 to x = 1?',
+    hint: 'Integrate x² first, then evaluate from 0 to 1.',
+    solution: 'An antiderivative of x² is x³/3. From 0 to 1, that gives 1/3 − 0 = 1/3.',
+  },
+];
+---
+<section id="try" aria-labelledby="try-title">
+  <div>
+    <h2 id="try-title">Try a sample question</h2>
+    <fieldset hidden>
+      <legend>Question level</legend>
+      {questions.map((q, i) => (
+        <label><input type="radio" name="level" value={q.id} checked={i === 0} /><span>{q.label}</span></label>
+      ))}
+    </fieldset>
+
+    {questions.map((q) => (
+      <div class="question" data-level={q.id} data-answer={q.answer} data-hint={q.hint} data-solution={q.solution}>
+        <div class="figure">
+          {q.id === 'elementary' && (
+            <svg viewBox="0 0 400 240" role="img" aria-label="A bar cut into 4 equal parts, with 3 shaded.">
+              <rect x="20" y="75" width="270" height="90" fill="#5CC4D0" />
+              <path d="M20 75h360v90H20ZM110 75v90M200 75v90M290 75v90" fill="none" stroke="#0B2A3B" stroke-width="2.5" />
+            </svg>
+          )}
+          {q.id === 'high-school' && (
+            <svg viewBox="0 0 400 240" role="img" aria-label="A line on a graph passing through the points (1, 1) and (4, 3).">
+              <path d="M60 160H370M60 110H370M60 60H370M120 20V210M180 20V210M240 20V210M300 20V210M360 20V210" stroke="#CBDFE3" />
+              <path d="M60 15V210H380" fill="none" stroke="#0B2A3B" stroke-width="2.5" />
+              <path d="M75 185L360 26.7" stroke="#0A6C86" stroke-width="4" />
+              <circle cx="120" cy="160" r="6.5" fill="#0B2A3B" />
+              <circle cx="300" cy="60" r="6.5" fill="#0B2A3B" />
+              <text x="132" y="182">(1, 1)</text>
+              <text x="312" y="84">(4, 3)</text>
+            </svg>
+          )}
+          {q.id === 'college' && (
+            <svg viewBox="0 0 400 240" role="img" aria-label="The curve y equals x squared, with the area between x equals 0 and x equals 1 shaded.">
+              <path d="M60 205Q170 205 280 45V205Z" fill="#BDE6EA" />
+              <path d="M60 15V205H380M280 205V45" fill="none" stroke="#0B2A3B" stroke-width="2.5" />
+              <path d="M60 205Q180 205 300 14.6" fill="none" stroke="#0A6C86" stroke-width="4" />
+              <text x="54" y="230">0</text>
+              <text x="275" y="230">1</text>
+              <text x="312" y="36">y = x²</text>
+            </svg>
+          )}
+        </div>
+        <div>
+          <p class="prompt">{q.prompt}</p>
+          <form novalidate>
+            <div class="fraction" role="group" aria-label="Your answer as a fraction">
+              <input name="numerator" aria-label="Top number" inputmode="numeric" autocomplete="off" maxlength="4" />
+              <span class="line"></span>
+              <input name="denominator" aria-label="Bottom number" inputmode="numeric" autocomplete="off" maxlength="4" />
+            </div>
+            <button class="button" type="submit">Check answer</button>
+          </form>
+          <p class="feedback" role="status"></p>
+          <p class="invite" hidden><a href="/signup/">Create a free account</a> to save your progress.</p>
+        </div>
+      </div>
+    ))}
+  </div>
+</section>
+
+<script>
+  import { checkFraction } from '../lib/check-answer';
+
+  const section = document.querySelector<HTMLElement>('#try')!;
+  const picker = section.querySelector<HTMLFieldSetElement>('fieldset')!;
+  const questions = section.querySelectorAll<HTMLElement>('.question');
+
+  function show() {
+    const level = picker.querySelector<HTMLInputElement>('input:checked')?.value;
+    questions.forEach((question) => {
+      question.hidden = question.dataset.level !== level;
+    });
+  }
+
+  picker.hidden = false;
+  picker.addEventListener('change', show);
+  show();
+
+  questions.forEach((question) => {
+    const form = question.querySelector('form')!;
+    const feedback = question.querySelector<HTMLElement>('.feedback')!;
+    const { hint, solution } = question.dataset;
+    const [numerator, denominator] = question.dataset.answer!.split('/').map(Number);
+    const invite = question.querySelector<HTMLElement>('.invite')!;
+    let misses = 0;
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const data = new FormData(form);
+      const result = checkFraction(
+        String(data.get('numerator')),
+        String(data.get('denominator')),
+        { numerator, denominator },
+      );
+      feedback.dataset.result = result;
+
+      if (result === 'unanswered') {
+        feedback.textContent = 'Enter a whole number in both boxes. The bottom number cannot be 0.';
+      } else if (result === 'correct') {
+        feedback.textContent = `Correct. ${solution}`;
+      } else {
+        misses += 1;
+        feedback.textContent = misses === 1 ? `Not quite. ${hint}` : `Here is the working. ${solution}`;
+      }
+      // Invite people only once they have finished the question.
+      if (result === 'correct' || misses > 1) invite.hidden = false;
+    });
+  });
+</script>
+
+<style>
+  section { scroll-margin-top: 2rem; }
+  fieldset { display: flex; gap: clamp(1rem, 4vw, 1.75rem); margin: 1.5rem 0 0; padding: 0; border: 0; border-bottom: 1px solid var(--rule); }
+  legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  label { position: relative; cursor: pointer; }
+  label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  label span { display: block; white-space: nowrap; margin-bottom: -1px; padding: 0.65rem 0; border-bottom: 3px solid transparent; color: var(--ink-soft); font-weight: 600; }
+  label:hover span { color: var(--accent); }
+  label input:checked + span { border-color: var(--accent); color: var(--ink); }
+  label input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+  .question { display: grid; gap: 2rem 4rem; margin-top: 2.25rem; }
+  .figure { padding: 1rem; border: 1px solid var(--rule); border-radius: 0.5rem; background: #fff; }
+  .figure svg { display: block; width: 100%; height: auto; }
+  text { fill: var(--ink); font-size: 16px; font-weight: 600; }
+  .prompt { font-size: 1.5rem; font-weight: 600; line-height: 1.35; }
+  form { display: flex; align-items: center; gap: 1.5rem; margin-top: 1.5rem; }
+  .fraction { display: grid; gap: 0.4rem; width: 4.75rem; }
+  .line { height: 2px; background: var(--ink); }
+  .fraction input {
+    width: 100%;
+    height: 3rem;
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius-small);
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.4rem;
+    font-weight: 600;
+    text-align: center;
+  }
+  .feedback { min-height: 3.4rem; margin-top: 1.1rem; font-weight: 600; }
+  .invite { margin-top: 0.75rem; }
+  .feedback[data-result='correct'] { color: var(--correct); }
+  .feedback[data-result='incorrect'] { color: var(--retry); }
+  @media (min-width: 56rem) { .question { grid-template-columns: 1.1fr 1fr; align-items: center; } }
+</style>

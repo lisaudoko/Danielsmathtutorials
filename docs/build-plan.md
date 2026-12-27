@@ -1,0 +1,66 @@
+# Build plan
+
+Tick an item only when it has been checked. The owner wants to guide each page: ask about one page at a time, build it, show it, then move on.
+
+## Phase 1: Foundation
+
+- [x] Keep the project outside OneDrive
+- [x] Site, layout, header, footer, and 404 page
+- [x] First version of every main page
+- [x] Code history in Git, backed up to GitHub. The repository is public, so never commit private details.
+
+## Phase 2: Finish each page with the owner
+
+A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow notice. Remove it when the page is finished.
+
+- [ ] Home
+- [ ] Sign up and Log in design (the forms are switched off in `site/src/data/auth.ts`)
+- [ ] Lessons by Grade, and the grade pages
+- [ ] Free Resources: finish or remove the "Planned" list
+- [ ] About: real background and photo
+- [ ] Plans: tiers, features, prices
+- [ ] Book Tutoring: details in `questions.md`
+- [ ] Contact, Privacy, and Terms pages
+
+## Phase 3: Booking
+
+- [ ] Owner sets up Cal.com and Stripe, with step-by-step help
+- [ ] Replace the switched-off form with the real calendar and payment
+
+**Finished when** a test booking shows the right price, takes a test payment, reaches the owner's calendar, and emails both sides. A declined card must not create a confirmed booking.
+
+## First public launch
+
+- [ ] Owner has reviewed every page, price, and policy
+- [ ] No page still has a `draft` notice. Take unfinished pages out of the menu and the build.
+- [ ] No placeholders, dead links, or invented claims
+- [ ] Sign-up prompts are live only if accounts work and every feature listed in `plans.ts` exists. Otherwise remove them for launch.
+- [ ] Titles, descriptions, sitemap, and share images present
+- [ ] Lighthouse mobile scores of 90 or more for performance, accessibility, and SEO
+- [ ] Current Hostinger files backed up
+- [ ] Owner approves replacing the old site
+- [ ] Contents of `site/dist/` uploaded, including the hidden `.htaccess`
+- [ ] Live site checked, including one real booking that is then refunded
+
+## Phase 4: Lessons and practice
+
+- [ ] Lesson file rules and the practice screen
+- [ ] One complete lesson, approved by the owner before writing more
+- [ ] Lessons and worksheets, one grade at a time
+
+## Phase 5: Login and accounts
+
+- [ ] Owner creates the Supabase project, with step-by-step help
+- [ ] Sign-up, log in, log out, and password reset
+- [ ] Continue with Google: owner creates the Google sign-in credentials, with step-by-step help
+- [ ] Account page, data download, and account deletion
+- [ ] Parent-owned child profiles and saved progress
+- [ ] Two-account privacy test
+- [ ] Consent method and privacy policy reviewed by a qualified adviser
+
+## Phase 6: Subscriptions and premium videos
+
+- [ ] Owner chooses tiers, prices, and a video host
+- [ ] Stripe Checkout, customer portal, and the function that records plans
+- [ ] Premium lesson page with a protected video
+- [ ] Every test listed under subscriptions in `features.md`

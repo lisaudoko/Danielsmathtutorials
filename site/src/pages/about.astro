@@ -1,0 +1,43 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Values from '../components/Values.astro';
+import classroom from '../assets/classroom.jpg';
+---
+<BaseLayout
+  title="About | Daniel's Math Tutorials"
+  description="Meet Daniel and learn how he teaches math."
+  draft="Daniel's real background and photo are still needed."
+>
+  <div class="wrap stack">
+    <div class="page-head">
+      <h1>About Daniel's Math Tutorials</h1>
+      <p>Math teaching for students from kindergarten through college.</p>
+    </div>
+    <section class="story">
+      <Image src={classroom} widths={[640, 1100]} sizes="(min-width: 56rem) 36rem, 100vw" alt="Students in a lecture hall watching a teacher work through calculus on chalkboards" />
+      <div>
+        <h2>Hi, I'm Daniel</h2>
+        <p>I'm a math tutor, and I enjoy helping students find out that math can make sense.</p>
+        <p>My goal is to help you understand the math, feel confident using it, and enjoy it along the way.</p>
+      </div>
+    </section>
+    <Values title="My teaching values" />
+    <section class="next">
+      <h2>Ready to get started?</h2>
+      <div>
+        <a class="button" href="/book/">Book tutoring</a>
+        <a class="button quiet" href="/resources/">Free resources</a>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .story { display: grid; gap: 2rem 3rem; align-items: center; }
+  .story img { border-radius: var(--radius); }
+  .story p { margin-top: 1rem; font-size: 1.125rem; }
+  .next { text-align: center; }
+  .next div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; margin-top: 1.5rem; }
+  @media (min-width: 56rem) { .story { grid-template-columns: 1.1fr 1fr; } }
+</style>

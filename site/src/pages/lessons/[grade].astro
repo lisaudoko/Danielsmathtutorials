@@ -1,0 +1,61 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SignupPrompt from '../../components/SignupPrompt.astro';
+import { grades, type Grade } from '../../data/grades';
+
+export function getStaticPaths() {
+  return grades.map((grade, i) => ({
+    params: { grade: grade.slug },
+    props: { grade, previous: grades[i - 1], next: grades[i + 1] },
+  }));
+}
+
+interface Props {
+  grade: Grade;
+  previous?: Grade;
+  next?: Grade;
+}
+const { grade, previous, next } = Astro.props;
+---
+<BaseLayout title={`${grade.name} Math | Daniel's Math Tutorials`} description={`Math topics and tutoring for ${grade.name}.`}>
+  <div class="wrap narrow">
+    <a class="back" href="/lessons/">All grades</a>
+    <h1>{grade.name}</h1>
+
+    <div class="panel">
+      {grade.topics.length > 0 ? (
+        <>
+          <h2>Topics</h2>
+          <ol>{grade.topics.map((topic) => <li>{topic}</li>)}</ol>
+        </>
+      ) : (
+        <>
+          <h2>College math courses</h2>
+          <p>Tutoring works from your own course, using your syllabus and assignments.</p>
+        </>
+      )}
+      <a class="button quiet" href="/book/">Book tutoring</a>
+    </div>
+
+    <nav aria-label="Other grades">
+      {previous && <a href={`/lessons/${previous.slug}/`}>Previous: {previous.name}</a>}
+      {next && <a class="next" href={`/lessons/${next.slug}/`}>Next: {next.name}</a>}
+    </nav>
+    <SignupPrompt title="Keep your practice in one place" text="Create a free account to save your progress as you learn." />
+  </div>
+</BaseLayout>
+
+<style>
+  .narrow { max-width: 54rem; }
+  .back { display: inline-block; padding-block: 0.6rem; font-weight: 600; }
+  h1 { padding-bottom: 0.1em; }
+  .panel { margin-top: 1.5rem; }
+  ol { display: grid; gap: 0 3rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+  li { padding-block: 0.85rem; border-bottom: 1px solid var(--rule); font-size: 1.125rem; font-weight: 500; }
+  .panel p { margin-top: 0.75rem; }
+  .button { margin-top: 2rem; }
+  nav { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin-top: 1.75rem; }
+  nav a { padding-block: 0.6rem; font-weight: 600; }
+  .next { margin-left: auto; }
+  @media (min-width: 40rem) { ol { grid-template-columns: 1fr 1fr; } }
+</style>

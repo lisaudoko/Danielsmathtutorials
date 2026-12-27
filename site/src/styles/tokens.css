@@ -1,0 +1,19 @@
+:root {
+  --paper: #ffffff;
+  --tint: #eff8f8;
+  --wash: #dcf1f2;
+  --rule: #cbdfe3;
+  --ink: #0b2a3b;
+  --ink-soft: #456071;
+  --night: #06324b;
+  --aqua: #6fe3d6;
+  --accent: #0a6c86;
+  --accent-dark: #075066;
+  --green: #0b7d60;
+  --correct: #166534;
+  --retry: #9a3412;
+  --control-border: #6a8796;
+  --radius: 1rem;
+  --radius-small: 0.65rem;
+  --page: 75rem;
+}

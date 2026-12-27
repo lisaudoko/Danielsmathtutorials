@@ -1,0 +1,31 @@
+---
+// Layered sine curves, the site's signature: water and math in one shape.
+// The last color is the front wave, so match it to whatever sits below.
+interface Props {
+  colors: string[];
+}
+const { colors } = Astro.props;
+const WIDTH = 1440;
+const HEIGHT = 160;
+
+const paths = colors.map((color, i) => {
+  const amplitude = 22 - i * 4;
+  const wavelength = 900 - i * 170;
+  const middle = 34 + i * (84 / Math.max(colors.length - 1, 1));
+  const points = Array.from({ length: 73 }, (_, n) => {
+    const x = n * 20;
+    return `${x} ${(middle + amplitude * Math.sin((2 * Math.PI * x) / wavelength + i * 1.9)).toFixed(1)}`;
+  });
+  // Only the front wave reaches the bottom edge, or the darker ones show through as a line.
+  const bottom = i === colors.length - 1 ? HEIGHT + 3 : HEIGHT - 6;
+  return { color, d: `M${points.join('L')}V${bottom}H0Z` };
+});
+---
+<svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
+  {paths.map((path) => <path d={path.d} fill={path.color} />)}
+</svg>
+
+<style>
+  /* The front wave runs slightly past the bottom edge to hide the seam with the next section. */
+  svg { display: block; width: 100%; height: clamp(5rem, 11vw, 9rem); overflow: visible; }
+</style>

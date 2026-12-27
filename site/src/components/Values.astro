@@ -1,0 +1,27 @@
+---
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+const values = [
+  { title: 'Clear explanations', text: 'Hard topics are broken into steps, with the reason for each one.' },
+  { title: 'Your own pace', text: 'Spend longer on what is difficult and move on when it makes sense.' },
+  { title: 'Patient teaching', text: 'Questions are welcome, and mistakes are part of learning.' },
+  { title: 'Lasting confidence', text: 'Understanding the method means you can solve the next problem too.' },
+];
+---
+<section aria-labelledby="values-title">
+  <h2 id="values-title">{title}</h2>
+  <dl>
+    {values.map((value) => <div><dt>{value.title}</dt><dd>{value.text}</dd></div>)}
+  </dl>
+</section>
+
+<style>
+  section { display: grid; gap: 2rem 4rem; }
+  dl { display: grid; gap: 1.75rem 3rem; margin: 0; }
+  dt { font-size: 1.2rem; font-weight: 700; }
+  dd { margin: 0.25rem 0 0; color: var(--ink-soft); }
+  @media (min-width: 40rem) { dl { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 58rem) { section { grid-template-columns: 1fr 2fr; } }
+</style>

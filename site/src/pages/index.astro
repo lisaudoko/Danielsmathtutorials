@@ -1,0 +1,96 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Values from '../components/Values.astro';
+import PlanCards from '../components/PlanCards.astro';
+import Waves from '../components/Waves.astro';
+import students from '../assets/students.jpg';
+import { business } from '../data/business';
+import { stages } from '../data/grades';
+---
+<BaseLayout
+  title={`${business.name} | Kindergarten to College`}
+  description="Math lessons, free resources and one-on-one tutoring for students from kindergarten to college."
+  draft="Sign-up is not connected yet, and plan prices and features are placeholders."
+  flush
+>
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Learn math with confidence</h1>
+        <p>Lessons, free resources and one-on-one tutoring for every student, from kindergarten to college.</p>
+        <div class="actions">
+          <a class="button bright" href="/signup/">Sign up free</a>
+          <a class="button clear" href="#plans">Compare plans</a>
+        </div>
+      </div>
+      <Image src={students} widths={[640, 1100]} sizes="(min-width: 58rem) 36rem, 100vw" alt="Smiling students sitting at desks in a classroom" loading="eager" />
+    </div>
+    <Waves colors={['#0a4f6b', '#0e7f8c', '#8fdcd8', '#ffffff']} />
+  </div>
+
+  <section class="band wrap" aria-labelledby="levels-title">
+    <h2 id="levels-title">Math for every level</h2>
+    <div class="levels">
+      {stages.map((stage, i) => (
+        <div class={`level depth-${i}`}>
+          <h3>{stage.name}</h3>
+          <ul>
+            {stage.grades.map((grade) => <li><a href={`/lessons/${grade.slug}/`}>{grade.slug === 'college' ? 'College math' : grade.name}</a></li>)}
+            {stage.name === 'Higher education' && <li><a href="/book/">College tutoring</a></li>}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <div class="band wrap values"><Values title="Why learn math with Daniel?" /></div>
+
+  <Waves colors={['#d3efee', '#eff8f8']} />
+  <section class="band tint" id="plans" aria-labelledby="plans-title">
+    <div class="wrap plans">
+      <div>
+        <h2 id="plans-title">Start free. Upgrade when you're ready.</h2>
+        <p>Looking for one-on-one help instead? <a href="/book/">Book a tutoring session</a>.</p>
+      </div>
+      <PlanCards />
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .hero { background: var(--night); color: #fff; }
+  .hero .wrap { display: grid; gap: 2.5rem 4rem; align-items: center; padding-block: clamp(2.75rem, 6vw, 5.5rem) clamp(1.5rem, 3vw, 2.5rem); }
+  .hero h1 { font-size: clamp(2.6rem, 1.7rem + 3.8vw, 4.6rem); line-height: 1.04; }
+  .hero p { max-width: 36ch; margin-top: 1.25rem; color: #cfe8ec; font-size: clamp(1.15rem, 1rem + 0.5vw, 1.35rem); line-height: 1.5; }
+  .hero img { width: 100%; border-radius: 1.75rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+  .bright { border-color: var(--aqua); background: var(--aqua); color: var(--night); }
+  .bright:hover { border-color: #a6f0e7; background: #a6f0e7; }
+  .clear { border-color: #7fb0c0; background: transparent; }
+  .clear:hover { background: #0a4f6b; }
+  .hero :focus-visible { outline-color: #fff; }
+
+  /* The water gets deeper as the math gets more advanced. */
+  .levels { display: grid; gap: 1.1rem; margin-top: 2rem; }
+  .level { padding: clamp(1.4rem, 3vw, 2rem); border-radius: 1.5rem; }
+  .depth-0 { background: #d8f3e9; }
+  .depth-1 { background: #c6ebef; }
+  .depth-2 { background: #0b6b88; color: #fff; }
+  .depth-3 { background: var(--night); color: #fff; }
+  .level h3 { font-size: 1.5rem; }
+  ul { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1.2rem 0 0; padding: 0; list-style: none; }
+  li a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 1rem; border-radius: 99rem; background: #fff; color: var(--ink); font-weight: 600; text-decoration: none; }
+  li a:hover { background: var(--ink); color: #fff; }
+  :is(.depth-2, .depth-3) a:hover { background: var(--aqua); color: var(--night); }
+  :is(.depth-2, .depth-3) a:focus-visible { outline-color: #fff; }
+
+  .values { padding-top: 0; }
+  .band.tint { padding-top: 1.5rem; }
+  .plans { display: grid; gap: 2rem 4rem; }
+  .plans p { margin-top: 0.9rem; color: var(--ink-soft); }
+  @media (min-width: 58rem) {
+    .hero .wrap { grid-template-columns: 1fr 1.05fr; }
+    .levels { grid-template-columns: 1fr 1fr; }
+  }
+</style>

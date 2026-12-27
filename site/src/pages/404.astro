@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="Page not found" description="This page could not be found.">
+  <div class="wrap">
+    <h1>We can't find that page</h1>
+    <p>The address may be mistyped, or the page may have moved.</p>
+    <a class="button" href="/">Go to the home page</a>
+  </div>
+</BaseLayout>
+
+<style>
+  .wrap { padding-block: 4rem; }
+  p { margin-block: 1.25rem 1.75rem; }
+</style>

@@ -1,0 +1,34 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PrintButton from '../../components/PrintButton.astro';
+const numbers = Array.from({ length: 12 }, (_, i) => i + 1);
+---
+<BaseLayout title="Multiplication Chart | Daniel's Math Tutorials" description="A free printable multiplication chart from 1 to 12.">
+  <div class="wrap">
+    <a class="back no-print" href="/resources/">All resources</a>
+    <h1>Multiplication chart</h1>
+    <p class="no-print">Find one number on the left and the other along the top. Their product is where the row and column meet.</p>
+    <PrintButton />
+    <div class="panel" role="region" aria-label="Multiplication chart" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">×</th>{numbers.map((n) => <th scope="col">{n}</th>)}</tr></thead>
+        <tbody>
+          {numbers.map((row) => (
+            <tr><th scope="row">{row}</th>{numbers.map((col) => <td class:list={{ square: row === col }}>{row * col}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .back { display: inline-block; padding-block: 0.6rem; font-weight: 600; }
+  p { margin-block: 0.75rem 1.5rem; color: var(--ink-soft); }
+  .panel { margin-top: 1.5rem; padding: 0.75rem; overflow-x: auto; }
+  table { width: 100%; min-width: 36rem; border-collapse: collapse; font-variant-numeric: tabular-nums; text-align: center; }
+  th, td { height: 2.75rem; border: 1px solid var(--rule); }
+  th { background: var(--wash); font-weight: 700; }
+  .square { font-weight: 700; color: var(--accent); }
+  @media print { table { min-width: 0; } .panel { overflow: visible; } }
+</style>
