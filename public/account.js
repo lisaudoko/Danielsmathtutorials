@@ -15,7 +15,9 @@ const values = form => {
   return o;
 };
 const token = location.hash.slice(1);
-if (location.pathname.endsWith('confirm.html') && token) history.replaceState(null, '', location.pathname);
+if (/(confirm|reset)\.html$/.test(location.pathname) && token) history.replaceState(null, '', location.pathname);
+// With a link from the email, the reset page asks for the new password.
+if (token && $('#set')) { $('#ask').hidden = true; $('#set').hidden = false; $('#password').required = true; }
 
 document.addEventListener('submit', async e => {
   e.preventDefault();
@@ -30,9 +32,10 @@ document.addEventListener('submit', async e => {
       say('');
     } else {
       const url = form.dataset.api, body = values(form);
-      if (url === '/api/confirm') body.token = token;
+      if (url === '/api/confirm' || url === '/api/password/reset') body.token = token;
       const out = await api(url, body);
       if (url === '/api/signup') { form.hidden = true; say('Check your email for a link. It works for 24 hours.'); }
+      else if (url === '/api/password/forgot') { form.hidden = true; say('If that email has an account, a link is on its way. It works for one hour.'); }
       else location.href = out.role === 'parent' ? 'family.html' : out.role === 'tutor' ? 'tutor.html' : '/';
     }
   } catch (err) { say(err.message); }

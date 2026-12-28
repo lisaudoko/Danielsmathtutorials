@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New password · Ackee Prep</title><link rel="stylesheet" href="account.css"></head><body><main>
+<a class="tap" href="/">← Ackee Prep</a>
+<h1>New password</h1>
+<form id="ask" data-api="/api/password/forgot">
+<p class="mut">For parents, and students 18 or over. A student with a login code asks their parent for a new code.</p>
+<label for="email">Your email</label><input id="email" name="email" type="email" autocomplete="email" required>
+<button class="go">Email me a link</button>
+</form>
+<form id="set" data-api="/api/password/reset" hidden>
+<label for="password">New password, at least 10 characters</label><input id="password" name="password" type="password" minlength="10" autocomplete="new-password">
+<button class="go">Save new password</button>
+</form>
+<p id="note" role="status"></p>
+<p><a class="tap" href="signin.html">Back to sign in</a></p>
+</main><script src="account.js"></script></body></html>

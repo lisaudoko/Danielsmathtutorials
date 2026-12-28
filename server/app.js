@@ -87,7 +87,8 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   const student = need(w => w.student_id);
 
   const limits = { signup: limiter(5 * limitScale, 36e5), login: limiter(20 * limitScale, 9e5), email: limiter(8 * limitScale, 9e5),
-    account: limiter(100 * limitScale, 864e5), signupTo: limiter(3 * limitScale, 36e5) };
+    account: limiter(100 * limitScale, 864e5), signupTo: limiter(3 * limitScale, 36e5),
+    reset: limiter(8 * limitScale, 9e5), resetTo: limiter(3 * limitScale, 36e5) };
   const emailHash = email => hmac('deleted:' + email);
   const freeFor = async (q, email) => (await q.query('SELECT 1 AS x FROM used_free WHERE email_hash=$1', [emailHash(email)])).length ? 0 : FREE_QUESTIONS;
   const slow = res => fail(res, 429, 'Too many tries. Wait a few minutes and try again.');
@@ -145,7 +146,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
     const { token, password } = req.body || {};
     const [a] = await db.query(
       `SELECT a.id, a.role, a.password_hash FROM email_tokens e JOIN accounts a ON a.id = e.account_id
-        WHERE e.token_hash=$1 AND e.expires_at > now() AND a.role <> 'tutor'`, [hmac(String(token || ''))]);
+        WHERE e.token_hash=$1 AND e.expires_at > now() AND a.role <> 'tutor' AND e.purpose='confirm'`, [hmac(String(token || ''))]);
     if (!a) return fail(res, 400, 'This link has expired or was already used. Sign up again.');
     if (typeof password !== 'string' || !await checkPassword(password, a.password_hash)) return fail(res, 401, 'That password is not right.');
     await db.query('UPDATE accounts SET email_confirmed_at=now() WHERE id=$1', [a.id]);
@@ -159,6 +160,46 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
     await signIn(req, res, { accountId: a.id, studentId });
     res.json({ ok: true, role: a.role });
   }
+
+  // ---------- a forgotten password ----------
+  app.post('/api/password/forgot', async (req, res) => {
+    if (!limits.reset(req.ip)) return slow(res);
+    const email = cleanEmail(req.body?.email);
+    const done = () => res.status(202).json({ ok: true }); // the same answer for any address
+    if (!limits.resetTo(email)) return done();
+    const [a] = await db.query(`SELECT id, email_confirmed_at FROM accounts WHERE email=$1 AND role IN ('parent','adult_student')`, [email]);
+    if (!a) return done();
+    let text = `You asked to reset your password, but this email was never confirmed. Sign up again:\n${appUrl}/signup.html`;
+    if (a.email_confirmed_at) {
+      const token = newToken();
+      await db.query(`INSERT INTO email_tokens (token_hash, account_id, expires_at, purpose) VALUES ($1,$2,$3,'reset')`,
+        [hmac(token), a.id, new Date(Date.now() + 36e5)]);
+      text = `Open this link within an hour to choose a new password:\n${appUrl}/reset.html#${token}\nIf you did not ask for it, ignore this email. Your password has not changed.`;
+    }
+    // Not waited for, so the time taken does not show whether the account exists.
+    mail({ to: email, subject: 'Reset your Ackee Prep password', text }).catch(e => console.error(e.message));
+    done();
+  });
+
+  app.post('/api/password/reset', async (req, res) => {
+    if (!limits.reset(req.ip)) return slow(res);
+    const { token, password } = req.body || {};
+    if (typeof password !== 'string' || password.length < 10 || password.length > 200) return fail(res, 400, 'Use a password of at least 10 characters.');
+    const hash = await hashPassword(password);
+    const a = await db.tx(async t => {
+      const [used] = await t.query(`DELETE FROM email_tokens WHERE token_hash=$1 AND purpose='reset' AND expires_at > now() RETURNING account_id`,
+        [hmac(String(token || ''))]);
+      if (!used) return null;
+      const [account] = await t.query('UPDATE accounts SET password_hash=$2 WHERE id=$1 RETURNING id, role, email', [used.account_id, hash]);
+      await t.query('DELETE FROM email_tokens WHERE account_id=$1', [account.id]);
+      await t.query('DELETE FROM sessions WHERE account_id=$1', [account.id]); // signed out everywhere
+      return account;
+    });
+    if (!a) return fail(res, 400, 'This link has expired or was already used. Ask for a new one.');
+    mail({ to: a.email, subject: 'Your Ackee Prep password was changed', text: `If this was not you, reset it now:\n${appUrl}/reset.html` })
+      .catch(e => console.error(e.message));
+    await startAccountSession(req, res, a);
+  });
 
   const dummy = hashPassword(newToken());
   app.post('/api/login', async (req, res) => {
