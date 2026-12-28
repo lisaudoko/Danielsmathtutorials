@@ -16,7 +16,7 @@ const MAX_STUDENTS = 8;
 
 function createApp({ db, mail, secret, appUrl, production = false, limitScale = 1,
   claude = null, model = 'claude-opus-5-6', adminEmail = null,
-  stripe = null, webhookSecret = null, premiumFile = path.join(__dirname, 'premium', 'prem.js') }) {
+  stripe = null, webhookSecret = null, cookieDomain = undefined, premiumFile = path.join(__dirname, 'premium', 'prem.js') }) {
   const app = express();
   app.disable('x-powered-by');
   if (production) app.set('trust proxy', 1);
@@ -37,6 +37,12 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
 
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
+    // The website may be at a different address from this server. Only that one address may call it.
+    res.vary('Origin');
+    if (req.get('origin') === new URL(appUrl).origin) {
+      res.set({ 'Access-Control-Allow-Origin': req.get('origin'), 'Access-Control-Allow-Credentials': 'true' });
+      if (req.method === 'OPTIONS') return res.set({ 'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Allow-Headers': 'Content-Type' }).status(204).end();
+    }
     if (req.method === 'GET') return next();
     // Stops other websites from sending requests with a signed-in user's cookie.
     const origin = req.get('origin');
@@ -51,7 +57,9 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   const cookie = (req, name) => (req.headers.cookie || '').split(/;\s*/)
     .find(c => c.startsWith(name + '='))?.slice(name.length + 1);
   const opts = { sameSite: 'lax', secure: production, path: '/' };
-  const clearCookies = res => { res.clearCookie('ap_session', opts); res.clearCookie('ap_who', opts); };
+  // ap_who is read by the website's own script, so it is shared with the website's address.
+  const whoOpts = { ...opts, domain: cookieDomain };
+  const clearCookies = res => { res.clearCookie('ap_session', opts); res.clearCookie('ap_who', whoOpts); };
 
   async function signIn(req, res, { accountId = null, studentId = null }) {
     const old = cookie(req, 'ap_session');
@@ -62,8 +70,8 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
       [hmac(token), accountId, studentId, new Date(Date.now() + maxAge)]);
     res.cookie('ap_session', token, { ...opts, httpOnly: true, maxAge });
     // Not a secret and never trusted. bridge.js reads it to keep each student's saved copy apart.
-    if (studentId) res.cookie('ap_who', String(studentId), { ...opts, maxAge });
-    else res.clearCookie('ap_who', opts);
+    if (studentId) res.cookie('ap_who', String(studentId), { ...whoOpts, maxAge });
+    else res.clearCookie('ap_who', whoOpts);
   }
 
   async function session(req) {
