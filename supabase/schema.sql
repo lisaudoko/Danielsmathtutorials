@@ -184,8 +184,23 @@ create table if not exists public.subscriptions (
   ends_at timestamptz,
   updated_at timestamptz not null default now()
 );
+-- Filled in only for plans paid through Stripe. Plans given by hand leave them empty.
+alter table public.subscriptions add column if not exists stripe_subscription text;
+alter table public.subscriptions add column if not exists paid_until timestamptz;
+alter table public.subscriptions add column if not exists cancels boolean not null default false;
+alter table public.subscriptions add column if not exists past_due boolean not null default false;
 alter table public.subscriptions enable row level security;
 revoke all on public.subscriptions from anon, authenticated;
+
+-- Which Stripe customer each account is. Card details are never stored here.
+create table if not exists public.stripe_customers (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  customer text not null unique,
+  -- When Stripe was last asked, so an older answer never replaces a newer one.
+  asked_at timestamptz not null default '-infinity'
+);
+alter table public.stripe_customers enable row level security;
+revoke all on public.stripe_customers from anon, authenticated;
 
 create or replace function public.my_plan()
 returns text
@@ -199,6 +214,87 @@ as $$
     'free'
   );
 $$;
+
+-- What My account and Plans show about the plan.
+create or replace function public.my_billing()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'plan', public.my_plan(),
+    'stripe', coalesce(s.stripe_subscription is not null, false),
+    'until', s.paid_until,
+    'cancels', coalesce(s.cancels, false),
+    'past_due', coalesce(s.past_due, false)
+  )
+  from (select 1) one
+  left join public.subscriptions s on s.user_id = (select auth.uid()) and (s.ends_at is null or s.ends_at > now());
+$$;
+
+-- The next three are for the payment service in supabase/functions/stripe only.
+create or replace function public.stripe_person(p_user uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'customer', (select customer from public.stripe_customers where user_id = p_user),
+    'closed', exists (select 1 from public.account_deletions where user_id = p_user)
+  );
+$$;
+
+create or replace function public.save_stripe_customer(p_user uuid, p_customer text)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.stripe_customers (user_id, customer) values (p_user, p_customer)
+  on conflict (user_id) do update set customer = excluded.customer, asked_at = '-infinity'
+  where public.stripe_customers.customer <> excluded.customer;
+$$;
+
+-- Saves what Stripe says now. No plan removes a plan that came from Stripe, but
+-- leaves one the owner gave by hand.
+create or replace function public.save_stripe_plan(
+  p_customer text, p_asked timestamptz, p_plan text, p_subscription text default null, p_paid_until timestamptz default null,
+  p_ends_at timestamptz default null, p_cancels boolean default false, p_past_due boolean default false
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  owner public.stripe_customers;
+begin
+  select * into owner from public.stripe_customers where customer = p_customer for update;
+  -- Not found: the account was deleted, or the customer is not from this website.
+  if not found or owner.asked_at > p_asked then
+    return;
+  end if;
+  update public.stripe_customers set asked_at = p_asked where user_id = owner.user_id;
+  if p_plan is null then
+    delete from public.subscriptions where user_id = owner.user_id and stripe_subscription is not null;
+    return;
+  end if;
+  insert into public.subscriptions (user_id, plan, ends_at, stripe_subscription, paid_until, cancels, past_due)
+  values (owner.user_id, p_plan, p_ends_at, p_subscription, p_paid_until, p_cancels, p_past_due)
+  on conflict (user_id) do update set
+    plan = excluded.plan, ends_at = excluded.ends_at, stripe_subscription = excluded.stripe_subscription,
+    paid_until = excluded.paid_until, cancels = excluded.cancels, past_due = excluded.past_due, updated_at = now();
+end;
+$$;
+revoke all on function public.my_billing(), public.stripe_person(uuid), public.save_stripe_customer(uuid, text),
+  public.save_stripe_plan(text, timestamptz, text, text, timestamptz, timestamptz, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.my_billing() to authenticated;
+grant execute on function public.stripe_person(uuid), public.save_stripe_customer(uuid, text),
+  public.save_stripe_plan(text, timestamptz, text, text, timestamptz, timestamptz, boolean, boolean) to service_role;
 
 -- For the owner, in the SQL editor only. The website cannot run it. For example:
 -- select public.set_plan('person@example.com', 'pro');
@@ -218,11 +314,15 @@ begin
   if member is null then
     raise exception 'No account uses the email %. Check the spelling, or sign up with it first.', p_email;
   end if;
+  if exists (select 1 from public.subscriptions where user_id = member and stripe_subscription is not null and ends_at > now()) then
+    raise exception '% pays through Stripe. Change or cancel the plan in Stripe, and this updates by itself.', p_email;
+  end if;
   if p_plan = 'free' then
     delete from public.subscriptions where user_id = member;
   else
     insert into public.subscriptions (user_id, plan) values (member, p_plan)
-    on conflict (user_id) do update set plan = excluded.plan, ends_at = null, updated_at = now();
+    on conflict (user_id) do update set
+      plan = excluded.plan, ends_at = null, stripe_subscription = null, paid_until = null, cancels = false, past_due = false, updated_at = now();
   end if;
   return trim(p_email) || ' is now on ' || p_plan;
 end;

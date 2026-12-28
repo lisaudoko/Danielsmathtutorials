@@ -114,7 +114,18 @@ The sign-up form is `SignupForm.astro`, and its choices are in `site/src/data/pr
 - Decide access from the server's record, never from the browser or the page shown after checkout.
 - The Stripe function must verify Stripe's signature and handle the same message arriving twice.
 
-**Database table:** `subscriptions` with `user_id`, `plan` (pro or premium), `ends_at` (empty means no end) and `updated_at`. No row means Free. The browser cannot open the table. It asks `my_plan()`, through `site/src/lib/plan.ts`. Add the Stripe customer and subscription IDs when Stripe is connected.
+**Database table:** `subscriptions` with `user_id`, `plan` (pro or premium), `ends_at` (empty means no end) and `updated_at`. No row means Free. The browser cannot open the table. It asks `my_plan()`, through `site/src/lib/plan.ts`. Plans paid through Stripe also fill in `stripe_subscription`, `paid_until`, `cancels` and `past_due`. `stripe_customers` links each account to its Stripe customer. No card details are stored.
+
+**How payment works**
+- `supabase/functions/stripe/index.ts` is the payment service. The owner pastes it into Supabase as an Edge Function named `stripe`, with Verify JWT off, and saves two secrets there: `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. After changing the file, it must be pasted and deployed again.
+- `/checkout/` shows our own summary beside Stripe's form, colored to match the site. Buttons appear only when `publishableKey` in `site/src/data/billing.ts` is filled in.
+- The service never trusts the browser or the content of a message. It asks Stripe for the current state and saves it with `save_stripe_plan`. The page after paying shows success only when the database has the plan.
+- It compares each price with Stripe before charging. Prices are in `plans.ts` and in the service, and a test keeps them equal. A new price needs a new Stripe price ID.
+- Members change plan, change card and cancel on Stripe's own page, through Manage plan on My account. Upgrades are charged at once for the time left. Downgrades and cancellations wait for the end of the paid time.
+- A failed renewal keeps the plan for 14 days. Closing an account first stops the plan from renewing.
+- **Going live:** Stripe's live mode has its own price IDs, publishable key, secret key and webhook secret. Remove test rows from `subscriptions` and `stripe_customers` first.
+
+**Later, Premium only (owner's plan):** a Claude AI assistant that answers questions inside each lesson. Check `my_plan()` in the database before every answer, keep the AI key in Supabase, set a usage limit, and get the children's privacy review first.
 
 **Giving someone a plan by hand:** in Supabase's SQL editor, run `select public.set_plan('person@example.com', 'pro');` with `pro`, `premium` or `free`. The website cannot run it.
 
@@ -164,7 +175,7 @@ Free resources work without an account. Lessons need a login. Accounts also save
 - Test with two parent accounts that neither can read or change the other's data.
 - **Closing an account:** My account has "Delete account". The account is locked at once by the database rules, and every device is logged out. For 14 days it can be reopened at `/restore/`, but only after logging in with a code or link from the account's email. A password alone is refused. After that an hourly job (`pg_cron`, in `schema.sql`) deletes the login, students, and progress for good.
 - When tokens exist: the email stays taken for the 14 days, but someone can sign up fresh afterward or use another email. Do not give free tokens just for signing up.
-- When Stripe exists: closing an account must also cancel the plan, and the customer details held by Stripe need their own deletion.
+- Closing an account also stops the plan from renewing. The customer details held by Stripe still need their own deletion.
 - Supabase's own login records and backups can keep an email address for a while longer. The privacy policy must say so, after the adviser checks it.
 
 **Signed-out progress** stays in the browser, using lesson IDs and scores only. When a parent signs in, offer to add it to a child they choose.

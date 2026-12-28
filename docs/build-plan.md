@@ -75,7 +75,8 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 ## Phase 6: Subscriptions and premium videos
 
 - [ ] Owner chooses tiers, prices, and a video host
-- [ ] Stripe Checkout, customer portal, and the function that records plans
+- [x] Stripe Checkout, customer portal, and the function that records plans, built and tested against a stand-in
+- [ ] Owner deploys the payment service in Supabase, then a test payment is made with Stripe's test card
 - [x] Plans stored in the database, set by hand until Stripe is connected
 - [x] Paid plans have no shard limit, checked by the database
 - [ ] Owner runs `1-setup.sql` again, then Pro is checked with a real login

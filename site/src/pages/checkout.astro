@@ -1,0 +1,152 @@
+---
+// Payment. The summary is ours, and the form beside it is Stripe's, colored to
+// match. Card details go straight to Stripe and never touch this site.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { plans, usd } from '../data/plans';
+
+const offers = plans.flatMap((plan) => plan.price ? [
+  { plan, billing: 'monthly', price: usd(plan.price.monthly), period: 'month' },
+  { plan, billing: 'yearly', price: usd(plan.price.yearly), period: 'year' },
+] : []);
+---
+<BaseLayout title="Checkout | Daniel's Math Tutorials" description="Pay for your plan." draft="Payments are in test mode. No real money is taken.">
+  <div class="wrap">
+    <div id="message">
+      <h1>Checkout</h1>
+      <p role="status">Loading...</p>
+      <div class="actions"></div>
+    </div>
+    <div id="pay" hidden>
+      {offers.map(({ plan, billing, price, period }) => (
+        <aside data-offer={`${plan.id}-${billing}`} hidden>
+          <h1>{plan.name}</h1>
+          <p class="price">{price} <span>a {period}</span></p>
+          <ul>
+            {plan.features.map((feature) => (
+              <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4.500 4.500L19 7.500" /></svg><span>{feature}</span></li>
+            ))}
+          </ul>
+          <div class="terms">
+            <p>You pay {price} today. It renews every {period} at {price} until you cancel.</p>
+            <p>Cancel any time in My account. You keep {plan.name} until the end of the time you paid for.</p>
+            <p>Under 18? Ask a parent or guardian to pay.</p>
+          </div>
+          <a href="/pricing/">Change plan</a>
+        </aside>
+      ))}
+      <section aria-label="Payment form"><div id="form"></div></section>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { paymentsReady, publishableKey } from '../data/billing';
+  import { plans } from '../data/plans';
+  import { askStripe, getBilling, openPortal } from '../lib/billing';
+  import { supabase } from '../lib/supabase';
+
+  const message = document.querySelector<HTMLElement>('#message')!;
+  const pay = document.querySelector<HTMLElement>('#pay')!;
+  const query = new URLSearchParams(location.search);
+  const nameOf = (id: string | null) => plans.find((plan) => plan.id === id)?.name;
+
+  function say(title: string, text: string, ...buttons: [label: string, action: string | (() => void)][]) {
+    pay.hidden = true;
+    message.hidden = false;
+    message.querySelector('h1')!.textContent = title;
+    message.querySelector('p')!.textContent = text;
+    message.querySelector('.actions')!.replaceChildren(...buttons.map(([label, action], i) => {
+      const button = document.createElement(typeof action === 'string' ? 'a' : 'button');
+      button.className = i ? 'button quiet' : 'button';
+      button.textContent = label;
+      if (typeof action === 'string') (button as HTMLAnchorElement).href = action;
+      else button.addEventListener('click', action);
+      return button;
+    }));
+  }
+  const again: [string, () => void] = ['Try again', () => location.reload()];
+  const manage: [string, () => void] = ['Manage plan', () => {
+    openPortal().catch(() => say('Something went wrong', 'Your plan page could not be opened. Please try again.', manage, ['My account', '/account/']));
+  }];
+
+  function loadStripe(): Promise<any> {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      // Stripe requires this to come from its own address.
+      script.src = 'https://js.stripe.com/endive/stripe.js';
+      script.onload = () => resolve((window as any).Stripe(publishableKey));
+      script.onerror = () => reject(new Error('Stripe.js did not load'));
+      document.head.append(script);
+    });
+  }
+
+  /** Back from paying. Success is shown only once the database has the plan. */
+  async function finish() {
+    say('Finishing up', 'Setting up your plan. This takes a few seconds.');
+    for (let tries = 0; tries < 8; tries++) {
+      try {
+        await askStripe('refresh');
+        const billing = await getBilling();
+        if (billing.stripe) {
+          say(`You are on ${nameOf(billing.plan)}`, 'Your payment went through and your plan is ready.', ['Start learning', '/learn/'], ['My account', '/account/']);
+          return;
+        }
+      } catch (error) {
+        console.warn(error);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    say('Your plan is not ready yet', 'If you paid, it can take a few minutes to show. Check again before paying a second time.', ['Check again', () => location.reload()], ['My account', '/account/']);
+  }
+
+  async function start() {
+    const plan = plans.find((item) => item.price && item.id === query.get('plan'));
+    const yearly = query.get('billing') === 'yearly';
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return location.replace(`/login/?next=${encodeURIComponent(location.pathname + location.search)}`);
+    if (!paymentsReady) return say('Payments are not open yet', 'You can keep learning on the Free plan.', ['My learning', '/learn/']);
+    if (query.has('done')) return finish();
+    if (!plan) return location.replace('/pricing/');
+
+    const billing = await getBilling();
+    const rank = (id: string) => plans.findIndex((item) => item.id === id);
+    if (billing.stripe) return say(`You are already on ${nameOf(billing.plan)}`, 'You can switch plans or cancel on your plan page.', manage, ['My account', '/account/']);
+    if (rank(billing.plan) >= rank(plan.id)) return say(`You are already on ${nameOf(billing.plan)}`, 'There is nothing to pay.', ['My learning', '/learn/']);
+
+    const [stripe, { clientSecret }] = await Promise.all([
+      loadStripe(),
+      askStripe('checkout', { plan: plan.id, billing: yearly ? 'yearly' : 'monthly', dark: document.documentElement.dataset.theme === 'dark' }),
+    ]);
+    const form = await stripe.createEmbeddedCheckoutPage({ fetchClientSecret: async () => clientSecret });
+    message.hidden = true;
+    pay.hidden = false;
+    pay.querySelector<HTMLElement>(`[data-offer="${plan.id}-${yearly ? 'yearly' : 'monthly'}"]`)!.hidden = false;
+    form.mount('#form');
+  }
+
+  start().catch((error) => {
+    console.warn(error);
+    if (error.message === 'already_subscribed') say('You already have a plan', 'You can switch plans or cancel on your plan page.', manage, ['My account', '/account/']);
+    else if (error.message === 'account_closed') location.replace('/restore/');
+    else say('The payment form could not be opened', 'You have not been charged. Please try again.', again, ['See plans', '/pricing/']);
+  });
+</script>
+
+<style>
+  #message p { margin-top: 0.75rem; color: var(--ink-soft); font-size: 1.2rem; }
+  #message .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+
+  #pay { display: grid; overflow: hidden; border: 1px solid var(--rule); border-radius: 1.5rem; background: var(--paper); }
+  aside { padding: clamp(1.5rem, 4vw, 2.75rem); background: var(--night); color: #fff; }
+  .price { margin-top: 0.5rem; font-size: 2.1rem; font-weight: 700; letter-spacing: -0.03em; }
+  .price span { font-size: 1.0625rem; font-weight: 500; letter-spacing: 0; }
+  ul { display: grid; gap: 0.7rem; margin: 1.5rem 0; padding: 0; list-style: none; }
+  li { display: flex; align-items: flex-start; gap: 0.6rem; }
+  svg { width: 1.3rem; flex: none; margin-top: 0.2rem; fill: none; stroke: var(--aqua); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .terms { display: grid; gap: 0.75rem; padding-top: 1.5rem; border-top: 1px solid rgb(255 255 255 / 0.2); color: #cfe8ec; font-size: 1rem; }
+  aside a { display: inline-block; margin-top: 1.25rem; padding-block: 0.5rem; color: var(--aqua); font-weight: 600; }
+  aside a:focus-visible { outline-color: #fff; }
+  section { min-width: 0; padding: clamp(0.75rem, 3vw, 2rem); }
+  #form { min-height: 34rem; }
+  @media (min-width: 62rem) { #pay { grid-template-columns: 21rem minmax(0, 1fr); } }
+</style>

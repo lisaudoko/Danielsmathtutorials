@@ -3,6 +3,7 @@
 // a parent before giving personal details. Nothing is sent until the last step.
 import ProviderButtons from './ProviderButtons.astro';
 import { auth } from '../data/auth';
+import { paymentsReady } from '../data/billing';
 import { grades } from '../data/grades';
 import { plans, usd } from '../data/plans';
 import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/profile';
@@ -86,7 +87,7 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
         <p class="total" data-total={`${plan.id}-yearly`} hidden>{plan.name}: {usd(plan.price.yearly)} a year</p>
       </>
     ))}
-    <p class="hint" data-paid hidden>Payment is not connected yet, so your account will start on the Free plan.</p>
+    <p class="hint" data-paid hidden>{paymentsReady ? 'Create your account first. You pay on the next page, after you confirm your email.' : 'Payment is not connected yet, so your account will start on the Free plan.'}</p>
     <fieldset class="form" disabled={!auth.ready} aria-label="Your login details">
       <ProviderButtons />
       <label><span data-self="Your first name" data-child="Parent or guardian's name">Your first name</span> <input name="name" autocomplete="name" required /></label>
@@ -108,6 +109,7 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
 </div>
 
 <script>
+  import { paymentsReady } from '../data/billing';
   import { explain, supabase } from '../lib/supabase';
 
   // Someone who is already logged in has no use for this page.
@@ -182,6 +184,8 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
   async function createAccount() {
     const email = value('email');
     const isOwner = value('who') === 'self';
+    // Someone who chose a paid plan goes on to pay once the account exists.
+    const paying = paymentsReady && value('plan') !== 'free' && `/checkout/?plan=${value('plan')}&billing=${value('billing')}`;
     error.textContent = '';
     next.disabled = true;
     // The database saves `student` with the new account. See supabase/schema.sql.
@@ -189,7 +193,7 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
       email,
       password: value('password'),
       options: {
-        emailRedirectTo: `${location.origin}/account/`,
+        emailRedirectTo: `${location.origin}${paying || '/account/'}`,
         data: {
           name: value('name'),
           student: {
@@ -210,7 +214,7 @@ import { ages, confidence, courses, goals, styles, weeklyTime } from '../data/pr
     if (problem) {
       error.textContent = explain(problem);
     } else if (data.session) {
-      location.assign('/learn/');
+      location.assign(paying || '/learn/');
     } else {
       const done = document.querySelector<HTMLElement>('.done')!;
       done.querySelector('strong')!.textContent = email;

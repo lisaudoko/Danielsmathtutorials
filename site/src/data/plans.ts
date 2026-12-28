@@ -45,6 +45,10 @@ export const plans: Plan[] = [
 
 export const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
+/** Cost of one day, rounded up to a whole cent so it is never understated. */
+export const perDay = (price: { monthly: number; yearly: number }, billing: 'monthly' | 'yearly') =>
+  usd(Math.ceil((billing === 'yearly' ? price.yearly : price.monthly * 12) / 365));
+
 /** Whole percent saved by paying yearly, rounded down so it is never overstated. */
 export const yearlySaving = (price: { monthly: number; yearly: number }) =>
   Math.floor((1 - price.yearly / (price.monthly * 12)) * 100);
