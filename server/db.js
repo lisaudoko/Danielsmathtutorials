@@ -3,10 +3,19 @@
 const fs = require('fs');
 const path = require('path');
 
+// Ackee Prep keeps its tables in their own schema. The database is shared with Daniel's website,
+// which has its own students and progress tables. Never add public to the search path.
+const SCHEMA = 'ackeeprep';
+
 async function connect({ url, dir } = {}) {
   if (url) {
+    // The transaction pooler forgets the search path between queries.
+    if (new URL(url).port === '6543') throw new Error('DATABASE_URL: use the Session pooler string (port 5432), not port 6543.');
     const { Pool } = require('pg');
-    const pool = new Pool({ connectionString: url });
+    const pool = new Pool({
+      connectionString: url,
+      verify: (c, done) => c.query(`SET search_path TO ${SCHEMA}`).then(() => done(), done)
+    });
     pool.on('error', e => console.error('Database connection lost:', e.message));
     return {
       query: async (sql, params) => (await pool.query(sql, params)).rows,
@@ -33,6 +42,7 @@ async function connect({ url, dir } = {}) {
   const { PGlite } = require('@electric-sql/pglite');
   const pg = new PGlite(dir);
   await pg.waitReady;
+  await pg.exec(`SET search_path TO ${SCHEMA}`);
   return {
     query: async (sql, params) => (await pg.query(sql, params)).rows,
     tx: fn => pg.transaction(t => fn({
@@ -44,6 +54,8 @@ async function connect({ url, dir } = {}) {
 }
 
 async function migrate(db) {
+  // Look first: a database user limited to this schema may not run CREATE SCHEMA at all.
+  if (!(await db.query('SELECT 1 AS x FROM pg_namespace WHERE nspname=$1', [SCHEMA])).length) await db.query(`CREATE SCHEMA ${SCHEMA}`);
   await db.query('CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)');
   const done = new Set((await db.query('SELECT name FROM schema_migrations')).map(r => r.name));
   const from = path.join(__dirname, 'migrations');

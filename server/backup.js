@@ -34,7 +34,7 @@ async function restoreBackup(db, secret, file) {
     for (const name of TABLES) {
       await t.query(`INSERT INTO ${name} SELECT * FROM jsonb_populate_recordset(NULL::${name}, $1::text::jsonb)`, [data.tables[name]]);
       // Numbering carries on after the restored rows.
-      const [has] = await t.query(`SELECT 1 AS x FROM information_schema.columns WHERE table_name=$1 AND column_name='id' AND column_default LIKE 'nextval%'`, [name]);
+      const [has] = await t.query(`SELECT 1 AS x FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=$1 AND column_name='id' AND column_default LIKE 'nextval%'`, [name]);
       if (has) await t.query(`SELECT setval(pg_get_serial_sequence('${name}', 'id'), COALESCE((SELECT max(id) FROM ${name}), 0) + 1, false)`);
     }
   });

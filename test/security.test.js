@@ -182,7 +182,7 @@ test('unknown pages show the not-found page', async () => {
 
 test('a backup restores everything into an empty database, and only with the key', async () => {
   const { makeBackup, restoreBackup, dailyBackup, TABLES, SKIPPED } = require('../server/backup');
-  const all = (await db.query("SELECT table_name AS t FROM information_schema.tables WHERE table_schema='public'")).map(r => r.t).sort();
+  const all = (await db.query("SELECT table_name AS t FROM information_schema.tables WHERE table_schema='ackeeprep'")).map(r => r.t).sort();
   assert.deepEqual([...TABLES, ...SKIPPED].sort(), all, 'a new table must be added to the backup');
   await db.query("UPDATE tutors SET subjects = '{cmath,cbio}'");
   const file = await makeBackup(db, 'a long backup phrase for tests');

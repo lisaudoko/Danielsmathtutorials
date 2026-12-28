@@ -145,6 +145,7 @@ test('guessing is slowed down', async () => {
 });
 
 test('every table is locked against direct web API access', async () => {
-  const open = await db.query("SELECT relname FROM pg_class WHERE relkind='r' AND relnamespace='public'::regnamespace AND NOT relrowsecurity");
+  assert.ok((await db.query("SELECT 1 FROM pg_class WHERE relkind='r' AND relnamespace='ackeeprep'::regnamespace")).length > 15);
+  const open = await db.query("SELECT relname FROM pg_class WHERE relkind='r' AND relnamespace='ackeeprep'::regnamespace AND NOT relrowsecurity");
   assert.deepEqual(open, []);
 });
