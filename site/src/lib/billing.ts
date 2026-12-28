@@ -1,3 +1,4 @@
+import { publishableKey } from '../data/billing';
 import type { PlanId } from '../data/plans';
 import { supabase } from './supabase';
 
@@ -23,11 +24,22 @@ export async function getBilling(): Promise<Billing> {
 }
 
 /** Asks the payment service. Throws an Error whose message is its code. */
-export async function askStripe(action: 'checkout' | 'portal' | 'cancel' | 'refresh', details: Record<string, unknown> = {}) {
+export async function askStripe(action: 'checkout' | 'portal' | 'cancel' | 'refresh' | 'tutoring_start' | 'tutoring_pay' | 'tutoring_done', details: Record<string, unknown> = {}) {
   const { data, error } = await supabase.functions.invoke('stripe', { body: { action, ...details } });
   if (!error) return data;
   const answer = await error.context?.json?.().catch(() => null);
   throw new Error(answer?.error ?? 'failed');
+}
+
+/** Loads Stripe's payment form, which it requires to come from its own address. */
+export function loadStripe(): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://js.stripe.com/endive/stripe.js';
+    script.onload = () => resolve((window as any).Stripe(publishableKey));
+    script.onerror = () => reject(new Error('Stripe.js did not load'));
+    document.head.append(script);
+  });
 }
 
 /** Opens Stripe's page for changing a plan or card, or cancelling. */

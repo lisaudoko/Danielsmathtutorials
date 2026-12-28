@@ -29,6 +29,7 @@ const offers = plans.flatMap((plan) => plan.price ? [
           <div class="terms">
             <p>You pay {price} today. It renews every {period} at {price} until you cancel.</p>
             <p>Cancel any time in My account. You keep {plan.name} until the end of the time you paid for.</p>
+            <p>Payments are not refunded, except where the law requires it.</p>
             <p>Under 18? Ask a parent or guardian to pay.</p>
           </div>
           <a href="/pricing/">Change plan</a>
@@ -40,9 +41,9 @@ const offers = plans.flatMap((plan) => plan.price ? [
 </BaseLayout>
 
 <script>
-  import { paymentsReady, publishableKey } from '../data/billing';
+  import { paymentsReady } from '../data/billing';
   import { plans } from '../data/plans';
-  import { askStripe, getBilling, openPortal } from '../lib/billing';
+  import { askStripe, getBilling, loadStripe, openPortal } from '../lib/billing';
   import { supabase } from '../lib/supabase';
 
   const message = document.querySelector<HTMLElement>('#message')!;
@@ -68,17 +69,6 @@ const offers = plans.flatMap((plan) => plan.price ? [
   const manage: [string, () => void] = ['Manage plan', () => {
     openPortal().catch(() => say('Something went wrong', 'Your plan page could not be opened. Please try again.', manage, ['My account', '/account/']));
   }];
-
-  function loadStripe(): Promise<any> {
-    return new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      // Stripe requires this to come from its own address.
-      script.src = 'https://js.stripe.com/endive/stripe.js';
-      script.onload = () => resolve((window as any).Stripe(publishableKey));
-      script.onerror = () => reject(new Error('Stripe.js did not load'));
-      document.head.append(script);
-    });
-  }
 
   /** Back from paying. Success is shown only once the database has the plan. */
   async function finish() {

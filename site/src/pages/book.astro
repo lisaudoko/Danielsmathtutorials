@@ -1,47 +1,260 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { auth } from '../data/auth';
+import { paymentsReady } from '../data/billing';
+import { business } from '../data/business';
 import { grades } from '../data/grades';
+import { tutoring, tutoringPrice, usd } from '../data/plans';
 
 const topics = ['Addition and subtraction', 'Multiplication and division', 'Fractions and decimals', 'Geometry', 'Algebra', 'Word problems', 'Pre-Algebra', 'Pre-Calculus', 'Trigonometry', 'Something else'];
 const steps = [
   { title: 'Tell us what you need', text: 'Share the grade, the topic and anything that has been difficult.' },
-  { title: 'Choose a time', text: 'Pick a session that suits you.' },
-  { title: 'Start learning', text: 'Work one-on-one on the math that matters to you.' },
+  { title: 'Choose a time', text: 'Pick an open time on the calendar.' },
+  { title: 'Pay', text: 'Your booking is confirmed once you have paid.' },
 ];
 ---
 <BaseLayout menu="tutoring"
   title="Book Tutoring | Daniel's Math Tutorials"
-  description="Book a one-on-one math tutoring session with Daniel."
-  draft="The booking form is switched off until its calendar and payments are connected."
+  description="Book a one-on-one online math tutoring session with Daniel."
+  draft="Booking is being tested. Payments are in test mode, so no real money is taken."
 >
   <div class="wrap">
     <div class="page-head">
       <h1>Book a tutoring session</h1>
-      <p>One-on-one math help, built around what you are working on.</p>
+      <p>One-on-one math help online, built around what you are working on.</p>
+      <p>{usd(tutoringPrice('free'))} for {tutoring.minutes} minutes. Pro members pay {usd(tutoringPrice('pro'))} and Premium members {usd(tutoringPrice('premium'))}.</p>
+      <p>Cancel at least 24 hours before your session for a full refund. Later cancellations, missed sessions and late arrivals are not refunded. If we cancel, you choose a refund or a new time.</p>
     </div>
     <div class="columns">
-      <form class="panel">
-        <fieldset class="form two" disabled aria-label="Booking details">
-          <label>Your name <input name="name" autocomplete="name" /></label>
-          <label>Email <input name="email" type="email" autocomplete="email" /></label>
-          <label>Grade level <select name="grade"><option>Select a grade</option>{grades.map((grade) => <option>{grade.name}</option>)}</select></label>
-          <label>Topic <select name="topic"><option>Select a topic</option>{topics.map((topic) => <option>{topic}</option>)}</select></label>
-          <label>Phone (optional) <input name="phone" type="tel" autocomplete="tel" /></label>
-          <label>Preferred time <select name="time"><option>Select a time</option><option>Morning</option><option>Afternoon</option><option>Evening</option></select></label>
-          <label class="full">Notes (optional) <textarea name="notes" rows="4"></textarea></label>
-          <button class="button full" type="submit">Request a session</button>
-        </fieldset>
-      </form>
+      <div class="booking" data-ready={String(auth.ready && paymentsReady)}>
+        <section class="panel" data-logged-out>
+          <h2>Log in to book</h2>
+          <p>You need an account, which keeps automated spam out. It is free.</p>
+          <div class="actions">
+            <a class="button" href="/login/?next=/book/">Log in</a>
+            <a class="button quiet" href="/signup/">Sign up</a>
+          </div>
+        </section>
+
+        <div data-logged-in>
+          <form class="panel" data-step="details">
+            <fieldset class="form two" disabled aria-label="Booking details">
+              <label>Your name <input name="name" autocomplete="name" maxlength="80" required /></label>
+              <label>Grade level <select name="grade" required><option value="">Select a grade</option>{grades.map((grade) => <option>{grade.name}</option>)}</select></label>
+              <label class="full">Topic <select name="topic" required><option value="">Select a topic</option>{topics.map((topic) => <option>{topic}</option>)}</select></label>
+              <label class="full">Notes (optional) <textarea name="notes" rows="4" maxlength="500"></textarea></label>
+              <label class="full agree"><input type="checkbox" name="adult" required /> <span>If the student is under 18, an adult will be there during the live session.</span></label>
+              <button class="button full" type="submit">Choose a time</button>
+            </fieldset>
+          </form>
+
+          <section class="panel" data-step="time" hidden>
+            <h2 tabindex="-1">Choose a time</h2>
+            <p>Use the same email address as your account. Payment comes next.</p>
+            <div id="calendar"></div>
+            <div class="actions">
+              <button class="button quiet" type="button" data-booked>I have chosen my time</button>
+              <button class="button quiet" type="button" data-restart>Start over</button>
+            </div>
+          </section>
+
+          <section class="panel" data-step="pay" hidden>
+            <h2 tabindex="-1">Pay to confirm</h2>
+            <p class="amount"></p>
+            <div id="payment"></div>
+            <div class="actions"><button class="button quiet" type="button" data-restart>Start over</button></div>
+          </section>
+
+          <section class="panel" data-step="done" hidden>
+            <h2 tabindex="-1"></h2>
+            <p></p>
+            <div class="actions">
+              <button class="button" type="button" data-retry hidden>Check again</button>
+              <a class="button quiet" href="/book/">Book another session</a>
+            </div>
+          </section>
+        </div>
+        <p class="status" role="status"></p>
+        <p class="error" role="alert"></p>
+      </div>
       <section>
         <h2>What to expect</h2>
         <ol>{steps.map((step) => <li><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>
+        <p class="other">Trouble booking? Email <a href={`mailto:${business.email}`}>{business.email}</a>.</p>
       </section>
     </div>
   </div>
 </BaseLayout>
 
+<script>
+  import { business } from '../data/business';
+  import { usd } from '../data/plans';
+  import { askStripe, loadStripe } from '../lib/billing';
+  import { supabase } from '../lib/supabase';
+
+  // Details, then a time on Calendly, then payment. The service in
+  // supabase/functions/stripe sets the price and emails the owner once paid.
+  const booking = document.querySelector<HTMLElement>('.booking')!;
+  const form = booking.querySelector('form')!;
+  const fields = form.querySelector('fieldset')!;
+  const status = booking.querySelector<HTMLElement>('.status')!;
+  const problem = booking.querySelector<HTMLElement>('.error')!;
+  const done = booking.querySelector<HTMLElement>('[data-step="done"]')!;
+  const retry = done.querySelector<HTMLButtonElement>('[data-retry]')!;
+  // Keeps the details if the page is reloaded before paying.
+  const store = 'dmt-booking';
+  let email = '';
+
+  function show(step: 'details' | 'time' | 'pay' | 'done') {
+    booking.querySelectorAll<HTMLElement>('[data-step]').forEach((part) => { part.hidden = part.dataset.step !== step; });
+    problem.textContent = '';
+    status.textContent = '';
+    if (step !== 'details') booking.querySelector<HTMLElement>(`[data-step="${step}"] h2`)!.focus();
+  }
+
+  function values() {
+    const all = Object.fromEntries(new FormData(form));
+    return { ...all, adult: all.adult === 'on' };
+  }
+
+  function explain(code: string) {
+    if (code === 'not_logged_in') return 'Please log in again to book.';
+    return `That did not work, and you have not been charged. Please try again, or email ${business.email}.`;
+  }
+
+  function tooSoon(wait: number) {
+    const minutes = Math.ceil(wait / 60);
+    problem.textContent = `You booked recently. You can book again in ${minutes === 1 ? '1 minute' : `${minutes} minutes`}.`;
+  }
+
+  function loadCalendly(): Promise<any> {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://assets.calendly.com/assets/external/widget.js';
+      script.onload = () => resolve((window as any).Calendly);
+      script.onerror = () => reject(new Error('Calendly did not load'));
+      document.head.append(script);
+    });
+  }
+
+  let paying = false;
+  async function pay() {
+    if (paying) return;
+    paying = true;
+    show('pay');
+    status.textContent = 'Loading payment...';
+    try {
+      const answer = await askStripe('tutoring_pay', { ...values(), dark: document.documentElement.dataset.theme === 'dark' });
+      if (answer.wait) return tooSoon(answer.wait);
+      const stripe = await loadStripe();
+      const checkout = await stripe.createEmbeddedCheckoutPage({ fetchClientSecret: async () => answer.clientSecret });
+      booking.querySelector('.amount')!.textContent = `Your price is ${usd(answer.cents)}.`;
+      status.textContent = '';
+      checkout.mount('#payment');
+    } catch (error) {
+      console.warn(error);
+      status.textContent = '';
+      problem.textContent = explain((error as Error).message);
+    }
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    fields.disabled = true;
+    problem.textContent = '';
+    status.textContent = 'Opening the calendar...';
+    try {
+      const answer = await askStripe('tutoring_start');
+      if (answer.wait) {
+        status.textContent = '';
+        tooSoon(answer.wait);
+      } else {
+        const calendly = await loadCalendly();
+        sessionStorage.setItem(store, JSON.stringify(values()));
+        fields.disabled = false;
+        const name = String(new FormData(form).get('name'));
+        show('time');
+        calendly.initInlineWidget({ url: answer.calendly, parentElement: booking.querySelector('#calendar'), prefill: { name, email } });
+        return;
+      }
+    } catch (error) {
+      console.warn(error);
+      status.textContent = '';
+      problem.textContent = explain((error as Error).message);
+    }
+    fields.disabled = false;
+  });
+
+  // Calendly's calendar says when a time has been booked.
+  addEventListener('message', (event) => {
+    if (event.origin === 'https://calendly.com' && event.data?.event === 'calendly.event_scheduled') pay();
+  });
+  booking.querySelector('[data-booked]')!.addEventListener('click', pay);
+  booking.querySelectorAll('[data-restart]').forEach((button) => button.addEventListener('click', () => location.reload()));
+
+  /** Back from paying. Success is shown only once the email has gone. */
+  async function finish(session: string) {
+    show('done');
+    retry.hidden = true;
+    const title = done.querySelector('h2')!;
+    const text = done.querySelector('p')!;
+    title.textContent = 'Finishing up';
+    text.textContent = 'Sending your booking. This takes a few seconds.';
+    for (let tries = 0; tries < 4; tries++) {
+      try {
+        if ((await askStripe('tutoring_done', { session })).sent) {
+          sessionStorage.removeItem(store);
+          title.textContent = 'You are booked';
+          text.textContent = 'Your payment went through and your booking was sent. Calendly emails you the time.';
+          return;
+        }
+      } catch (error) {
+        console.warn(error);
+        if ((error as Error).message === 'not_paid') {
+          title.textContent = 'Payment not finished';
+          text.textContent = 'You have not been charged. Please book again.';
+          return;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    title.textContent = 'We could not confirm your booking yet';
+    text.textContent = `Please do not pay again. Check again in a few minutes, or email ${business.email}.`;
+    retry.hidden = false;
+  }
+
+  supabase.auth.getSession().then(({ data: { session } }) => {
+    // The saved login has ended, so bring back the log in and sign up links.
+    if (!session) return document.documentElement.classList.remove('logged-in');
+    email = session.user.email ?? '';
+    const paid = new URLSearchParams(location.search).get('paid');
+    if (paid) {
+      retry.addEventListener('click', () => finish(paid));
+      return finish(paid);
+    }
+    const saved = JSON.parse(sessionStorage.getItem(store) ?? 'null');
+    for (const [name, value] of Object.entries(saved ?? {})) {
+      const input = form.elements.namedItem(name) as HTMLInputElement | null;
+      if (input?.type === 'checkbox') input.checked = value === true;
+      else if (input) input.value = String(value);
+    }
+    fields.disabled = booking.dataset.ready !== 'true';
+  });
+</script>
+
 <style>
   .columns { display: grid; gap: 2.5rem 4rem; margin-top: 2.75rem; }
+  .booking { min-width: 0; }
+  .panel .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+  .panel > p { margin-top: 0.75rem; }
+  .panel h2:focus { outline: none; }
+  #calendar { min-width: 0; height: 44rem; margin-top: 1rem; }
+  #payment { margin-top: 1rem; }
+  .form .agree { display: flex; gap: 0.75rem; align-items: flex-start; }
+  .form .agree input { flex: none; width: 1.3rem; height: 1.3rem; min-height: 0; margin-top: 0.2rem; }
+  .status:not(:empty) { margin-top: 1rem; font-weight: 600; }
+  .error:not(:empty) { margin-top: 1rem; color: var(--retry); font-weight: 600; }
+  .other { margin-top: 2rem; overflow-wrap: anywhere; }
   ol { display: grid; gap: 1.5rem; margin: 1.5rem 0 0; padding: 0; list-style: none; counter-reset: step; }
   li { display: grid; grid-template-columns: 2.5rem 1fr; gap: 0 1rem; counter-increment: step; }
   li::before { content: counter(step); display: grid; place-items: center; grid-row: span 2; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; }

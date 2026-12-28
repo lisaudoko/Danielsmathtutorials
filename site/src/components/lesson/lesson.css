@@ -116,3 +116,16 @@
   .lesson .steps ol { gap: 0.25rem; }
   .lesson .turn .button { width: 100%; }
 }
+
+.assistant { margin-top: 3rem; padding: clamp(1.25rem, 3.5vw, 2rem); border: 1px solid var(--rule); border-radius: 1.25rem; font-size: 1.125rem; }
+.assistant h2 { font-size: 1.5rem; }
+.assistant .about { margin-top: 0.5rem; color: var(--ink-soft); font-size: 1rem; }
+.assistant .said { margin-top: 1.25rem; padding: 1rem 1.25rem; border-radius: 1.25rem; background: var(--tint); overflow-wrap: anywhere; }
+.assistant .said.mine { background: var(--wash); }
+.assistant .said p { margin-top: 0.25rem; white-space: pre-line; }
+.assistant sup, .assistant sub { font-size: 0.72em; line-height: 0; }
+.assistant label { display: block; margin-top: 1.5rem; font-weight: 600; }
+.assistant textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 0.4rem; padding: 0.7rem 0.9rem; border: 1px solid var(--control-border); border-radius: var(--radius-small); background: var(--paper); color: var(--ink); font: inherit; resize: vertical; }
+.assistant form div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 0.75rem; color: var(--ink-soft); }
+.assistant button:disabled { opacity: 0.55; cursor: default; }
+.assistant .problem:not(:empty) { margin-top: 0.75rem; color: var(--retry); font-weight: 600; }

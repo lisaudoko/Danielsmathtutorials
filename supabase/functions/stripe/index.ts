@@ -1,11 +1,15 @@
-// The payment service. It runs in Supabase as an Edge Function named "stripe",
+// The payment service, for plans and tutoring. It runs in Supabase as an Edge Function named "stripe",
 // with "Verify JWT" switched off, because Stripe calls it too. It checks callers
 // itself: Stripe by its signature, and members by their login.
 //
 // It needs two secrets in Supabase. They must never be in this file:
 //   STRIPE_SECRET_KEY       starts with sk_
 //   STRIPE_WEBHOOK_SECRET   starts with whsec_
+// Tutoring needs three more:
+//   CALENDLY_LINK           the address of the owner's Calendly event
+//   SMTP_USER, SMTP_PASSWORD   the Hostinger mailbox that sends the emails
 import Stripe from 'npm:stripe@23.4.0';
+import nodemailer from 'npm:nodemailer@11.4.1';
 import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 // Must match site/src/data/plans.ts. A test checks that. The amount is compared
@@ -17,6 +21,9 @@ const prices = [
   { id: 'price_1UrUsKLN7Q7G3SAvkb9DHLnD', plan: 'premium', billing: 'monthly', cents: 1999 },
   { id: 'price_1UrUsxLN7Q7G3SAvFA3esMCQ', plan: 'premium', billing: 'yearly', cents: 19999 },
 ];
+// Must match tutoring in site/src/data/plans.ts. A test checks that.
+const tutoring = { cents: 999, minutes: 30, percentOff: { free: 0, pro: 12, premium: 24 } as Record<string, number> };
+const owner = 'daniel@danielsmathtutorials.com';
 const sites = ['http://localhost:4321', 'https://danielsmathtutorials.com', 'https://www.danielsmathtutorials.com'];
 const day = 24 * 60 * 60;
 
@@ -211,6 +218,122 @@ async function cancel(customer: string | null) {
   return { cancelled: running.length };
 }
 
+/** One field from the booking form. Line breaks are removed except in the notes. */
+function field(wanted: Record<string, unknown>, name: string, longest: number, required = true, lines = false): string {
+  const given = typeof wanted[name] === 'string' ? (wanted[name] as string) : '';
+  const value = (lines ? given : given.replace(/\s+/g, ' ')).trim();
+  if ((required && !value) || value.length > longest) throw new Refusal('bad_request');
+  return value;
+}
+
+/** Checks that this person may book now, and works out their price. */
+async function canBook(userId: string) {
+  const { closed, plan, wait } = await run('tutoring_check', { p_user: userId });
+  if (closed) throw new Refusal('account_closed');
+  return { plan: plan as string, wait: wait as number, cents: Math.floor((tutoring.cents * (100 - tutoring.percentOff[plan])) / 100) };
+}
+
+async function book(user: { id: string; email?: string }, saved: string | null) {
+  const { wait, cents } = await canBook(user.id);
+  if (wait > 0) return { wait };
+  const calendly = Deno.env.get('CALENDLY_LINK') ?? '';
+  if (!calendly.startsWith('https://calendly.com/')) throw new Error('CALENDLY_LINK is missing or is not a Calendly address');
+  return { calendly, cents };
+}
+
+async function payTutoring(user: { id: string; email?: string }, saved: string | null, site: string, wanted: Record<string, unknown>) {
+  // Stripe keeps these until the payment is made. Each may hold 500 characters.
+  const details = {
+    kind: 'tutoring',
+    name: field(wanted, 'name', 80),
+    grade: field(wanted, 'grade', 40),
+    topic: field(wanted, 'topic', 60),
+    notes: field(wanted, 'notes', 500, false, true),
+  };
+  if (wanted.adult !== true) throw new Refusal('adult_needed');
+  const { plan, wait, cents } = await canBook(user.id);
+  if (wait > 0) return { wait };
+
+  const customer = await customerFor(user, saved);
+  const open = await stripe.checkout.sessions.list({ customer, status: 'open', limit: 100 });
+  for (const session of open.data) await stripe.checkout.sessions.expire(session.id);
+
+  const dark = wanted.dark === true;
+  const session = await stripe.checkout.sessions.create({
+    mode: 'payment',
+    ui_mode: 'embedded_page',
+    customer,
+    client_reference_id: user.id,
+    allowed_payment_method_types: ['card'],
+    line_items: [{ price_data: { currency: 'usd', unit_amount: cents, product_data: { name: `Math tutoring, ${tutoring.minutes} minutes` } }, quantity: 1 }],
+    metadata: { ...details, plan, email: user.email ?? '' },
+    return_url: `${site}/book/?paid={CHECKOUT_SESSION_ID}`,
+    custom_text: { submit: { message: 'Full refund if you cancel at least 24 hours before your session.' } },
+    branding_settings: {
+      display_name: "Daniel's Math Tutorials",
+      font_family: 'inter',
+      border_style: 'rounded',
+      background_color: dark ? '#071a26' : '#ffffff',
+      button_color: dark ? '#63cbdf' : '#0a6c86',
+    },
+  });
+  return { clientSecret: session.client_secret, cents };
+}
+
+/** Emails the owner about a paid booking, once. False while another call is sending it. */
+async function tellOwner(session: Stripe.Checkout.Session): Promise<boolean> {
+  const claim = await run('tutoring_claim', { p_session: session.id, p_user: session.client_reference_id });
+  if (claim !== 'send') return claim === 'sent';
+  const details = session.metadata ?? {};
+  const from = Deno.env.get('SMTP_USER') ?? 'missing';
+  const payment = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+  try {
+    // Port 465, because Supabase blocks 25 and 587.
+    await nodemailer.createTransport({
+      host: 'smtp.hostinger.com',
+      port: 465,
+      secure: true,
+      auth: { user: from, pass: Deno.env.get('SMTP_PASSWORD') ?? 'missing' },
+      connectionTimeout: 15_000,
+      socketTimeout: 20_000,
+    }).sendMail({
+      from: { name: "Daniel's Math Tutorials website", address: from },
+      to: owner,
+      replyTo: details.email || undefined,
+      subject: `Paid tutoring booking from ${details.name}`,
+      text: [
+        `Name: ${details.name}`,
+        `Email: ${details.email}`,
+        `Grade: ${details.grade}`,
+        `Topic: ${details.topic}`,
+        `Plan: ${details.plan}`,
+        `Paid: $${((session.amount_total ?? 0) / 100).toFixed(2)}`,
+        'An adult will be there if the student is under 18: yes',
+        '',
+        details.notes || 'No notes.',
+        '',
+        'Check that Calendly has a booking from this email address. If it does not, write to them for a time.',
+        `To refund: in Stripe, open Payments, search ${payment} and choose Refund.`,
+        'Full refund if they cancel at least 24 hours before the session.',
+      ].join('\n'),
+    });
+  } catch (error) {
+    await run('tutoring_finish', { p_session: session.id, p_ok: false });
+    throw error;
+  }
+  await run('tutoring_finish', { p_session: session.id, p_ok: true });
+  return true;
+}
+
+/** Back from paying. Success is reported only once the email has gone. */
+async function tutoringDone(userId: string, id: unknown) {
+  if (typeof id !== 'string' || !id.startsWith('cs_')) throw new Refusal('bad_request');
+  const session = await stripe.checkout.sessions.retrieve(id);
+  if (session.client_reference_id !== userId || session.metadata?.kind !== 'tutoring') throw new Refusal('bad_request');
+  if (session.payment_status !== 'paid') throw new Refusal('not_paid');
+  return { sent: await tellOwner(session) };
+}
+
 async function forMember(request: Request, site: string) {
   const token = request.headers.get('authorization')?.replace(/^Bearer /i, '');
   const { data: { user } } = token ? await database.auth.getUser(token) : { data: { user: null } };
@@ -221,6 +344,13 @@ async function forMember(request: Request, site: string) {
   if (wanted.action === 'checkout') {
     if (person.closed) throw new Refusal('account_closed');
     return { status: 200, body: await checkout(user, person.customer, site, wanted) };
+  }
+  if (typeof wanted.action === 'string' && wanted.action.startsWith('tutoring_')) {
+    // A confirmed address only, so made-up accounts cannot book.
+    if (!user.email_confirmed_at) return { status: 401, body: { error: 'not_logged_in' } };
+    if (wanted.action === 'tutoring_start') return { status: 200, body: await book(user, person.customer) };
+    if (wanted.action === 'tutoring_pay') return { status: 200, body: await payTutoring(user, person.customer, site, wanted) };
+    if (wanted.action === 'tutoring_done') return { status: 200, body: await tutoringDone(user.id, wanted.session) };
   }
   if (wanted.action === 'portal') return { status: 200, body: await portal(person.customer, site) };
   if (wanted.action === 'cancel') return { status: 200, body: await cancel(person.customer) };
@@ -242,7 +372,12 @@ async function fromStripe(request: Request, signature: string): Promise<Response
     console.error('A message did not have a valid signature.', error);
     return new Response('Invalid signature', { status: 400 });
   }
-  if (event.type === 'checkout.session.completed' || event.type.startsWith('customer.subscription.')) {
+  if (event.type === 'checkout.session.completed' && (event.data.object as Stripe.Checkout.Session).mode === 'payment') {
+    const session = event.data.object as Stripe.Checkout.Session;
+    if (session.metadata?.kind === 'tutoring' && session.payment_status === 'paid' && !(await tellOwner(session))) {
+      return new Response('Still sending', { status: 500 });
+    }
+  } else if (event.type === 'checkout.session.completed' || event.type.startsWith('customer.subscription.')) {
     const { customer } = event.data.object as { customer: string | { id: string } | null };
     // If this fails, Stripe sees an error and sends the message again later.
     if (customer) await copyPlan(typeof customer === 'string' ? customer : customer.id);

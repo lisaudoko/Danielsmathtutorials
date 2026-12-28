@@ -2,6 +2,12 @@
 
 ## Booking and payment
 
+**Tutoring booking (built December 28, 2026).** `/book/` is for logged-in people with a confirmed email: fill in details, choose a time on the owner's Calendly (embedded), pay through Stripe at their plan's price, and then the owner is emailed. It all runs in `supabase/functions/stripe/index.ts` with the secrets `CALENDLY_LINK`, `SMTP_USER` and `SMTP_PASSWORD`. One booking every 15 minutes for each account. The email is sent once for each payment (`tutoring_claim` in `schema.sql`). Refunds are made by hand in Stripe. Calendly's free plan cannot tie a booking to a payment, so the owner checks that each paid email has a booking, and cancels bookings nobody paid for.
+
+**Owner's decisions:** $9.99 per 30 minutes, 12% off with Pro and 24% off with Premium (`plans.ts`). Full refund if cancelled at least 24 hours before; none for later cancellations, missed sessions or lateness. If the tutor cancels, the family chooses a refund or a new time. An adult must be there for anyone under 18.
+
+**Scheduling is Calendly**, chosen by the owner so they can block out dates. It replaces the Cal.com plan below.
+
 Use a Cal.com booking page embedded in `/book/`, with the owner's Stripe account connected inside Cal.com. The site never handles card details, and there is no booking code to maintain.
 
 **Flow:** choose session type → choose time → enter details → pay → confirmation email to both sides.
@@ -125,7 +131,14 @@ The sign-up form is `SignupForm.astro`, and its choices are in `site/src/data/pr
 - A failed renewal keeps the plan for 14 days. Closing an account first stops the plan from renewing.
 - **Going live:** Stripe's live mode has its own price IDs, publishable key, secret key and webhook secret. Remove test rows from `subscriptions` and `stripe_customers` first.
 
-**Later, Premium only (owner's plan):** a Claude AI assistant that answers questions inside each lesson. Check `my_plan()` in the database before every answer, keep the AI key in Supabase, set a usage limit, and get the children's privacy review first.
+**Lesson assistant (Premium only).** An AI that answers questions under each lesson. The owner decided on December 28, 2026: students type questions that are not saved, Claude Sonnet 5.6 answers, and each person gets 20 questions a day.
+- `Assistant.tsx` is the panel and `supabase/functions/assistant/index.ts` is the service. The owner pastes the service into Supabase as an Edge Function named `assistant`, with Verify JWT off, and saves `ANTHROPIC_API_KEY` there. After changing the file, deploy it again.
+- `assistant_take` in `schema.sql` checks the plan and counts the question before Claude is called. A question that gets no answer is given back. A new day starts at midnight US Eastern.
+- Only the count is stored. Never save or log what a student types or what is answered.
+- The service reads the lesson from the database, not from the browser. Its instructions keep it on the lesson's math, stop it giving quiz answers, and tell a child in trouble to find a trusted adult.
+- Server-side fallback is on, so another Claude model answers if the safety check wrongly declines a question.
+- Anthropic's rules for products children use: say it is an AI, add safeguards, follow children's privacy law and say so publicly.
+- **Before real families use it:** the children's privacy review, including how long Anthropic keeps what is sent, and whether there must be a way to report a bad answer.
 
 **Giving someone a plan by hand:** in Supabase's SQL editor, run `select public.set_plan('person@example.com', 'pro');` with `pro`, `premium` or `free`. The website cannot run it.
 
@@ -148,7 +161,7 @@ Free resources work without an account. Lessons need a login. Accounts also save
 **Children's privacy**
 - Only a parent or guardian creates an account for a child, with their own email.
 - For each child store a nickname, age, grade, practice results, and the optional sign-up answers: main course, goal, confidence, ways of learning, and weekly time. Use them only to personalize learning, never for advertising. Tell parents not to use a full name.
-- Never collect a child's email, photo, birthday, school, location, or free-text messages.
+- Never collect a child's email, photo, birthday, school, location, or free-text messages. One exception, chosen by the owner: questions typed to the lesson assistant are sent to Anthropic to be answered and are not saved by the site.
 - No advertising or tracking across sites. Do not use analytics on account or practice pages.
 - Parents can see, download, and delete everything themselves.
 - A checkbox saying "I am the parent" may not count as verifiable consent under COPPA. The consent method, privacy policy, and retention period need review by a qualified adviser before accounts go live. This blocks the launch of accounts, not the rest of the site.

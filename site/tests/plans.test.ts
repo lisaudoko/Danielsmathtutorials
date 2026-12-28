@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { perDay, plans, usd, yearlySaving } from '../src/data/plans';
+import { perDay, plans, tutoringPrice, usd, yearlySaving } from '../src/data/plans';
 
 describe('plans', () => {
+  it('takes the member discount off tutoring', () => {
+    expect([tutoringPrice('free'), tutoringPrice('pro'), tutoringPrice('premium')]).toEqual([999, 879, 759]);
+  });
+
   it('formats US dollars', () => {
     expect(usd(999)).toBe('$9.99');
     expect(usd(12099)).toBe('$120.99');

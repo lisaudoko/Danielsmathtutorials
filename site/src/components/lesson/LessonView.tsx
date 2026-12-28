@@ -4,6 +4,7 @@ import { getPlan } from '../../lib/plan';
 import { hasVideo } from '../../lib/videos';
 import { finishQuiz, loadShards, mostShards, nextShards, watchShards, type Shards } from '../../lib/shards';
 import type { CalculatorKind } from '../../data/grades';
+import Assistant from './Assistant';
 import Calculator from './Calculator';
 import MathText, { plain } from './MathText';
 import Picture from './Picture';
@@ -18,17 +19,17 @@ interface Props {
   calculator?: CalculatorKind;
 }
 
-type State = { status: 'checking' | 'locked' | 'failed' } | { status: 'open'; lesson: Lesson; video: boolean };
+type State = { status: 'checking' | 'locked' | 'failed' } | { status: 'open'; lesson: Lesson; video: boolean; premium: boolean };
 
 export default function LessonView({ grade, id, next, calculator }: Props) {
   const [state, setState] = useState<State>({ status: 'checking' });
   const address = `/lessons/${grade}/${id}/`;
 
   useEffect(() => {
-    // The plan is loaded too, so the video button knows what to do from the start.
+    // The plan is loaded too, for the video button and the assistant.
     Promise.all([loadLesson(grade, id), hasVideo(grade, id), getPlan()]).then(
-      ([lesson, video]) => {
-        if (lesson) return setState({ status: 'open', lesson, video });
+      ([lesson, video, plan]) => {
+        if (lesson) return setState({ status: 'open', lesson, video, premium: plan === 'premium' });
         // The saved login has ended, so bring back the log in and sign up links.
         document.documentElement.classList.remove('logged-in');
         setState({ status: 'locked' });
@@ -43,6 +44,7 @@ export default function LessonView({ grade, id, next, calculator }: Props) {
         <>
           {state.video && <WatchLesson grade={grade} id={id} />}
           <LessonPages lesson={state.lesson} grade={grade} id={id} next={next} />
+          {state.premium && <Assistant grade={grade} id={id} />}
           {calculator && <Calculator kind={calculator} />}
         </>
       );

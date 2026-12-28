@@ -111,3 +111,9 @@ img { display: block; max-width: 100%; height: auto; }
   main { padding: 0; }
   .panel { padding: 0; border: 0; }
 }
+
+/* Pages that are mostly reading: contact, privacy and terms. */
+.wrap.prose { max-width: 48rem; padding-block: 1rem 2rem; }
+.prose h2 { margin-top: 2.5rem; font-size: 1.4rem; }
+.prose :is(p, ul) { margin-top: 1rem; }
+.prose li + li { margin-top: 0.4rem; }

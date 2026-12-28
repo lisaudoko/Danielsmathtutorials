@@ -678,3 +678,164 @@ create trigger save_first_student
 -- again replaces the job instead of adding a second one.
 create extension if not exists pg_cron with schema pg_catalog;
 select cron.schedule('delete-closed-accounts', '17 * * * *', 'select public.delete_closed_accounts()');
+
+-- The lesson assistant, for Premium. Each person can ask 20 questions a day.
+-- Only a count is kept, never the questions or the answers. The assistant
+-- service in supabase/functions/assistant is the only thing that can add to it.
+create table if not exists public.assistant_usage (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  day date not null,
+  used smallint not null default 0,
+  primary key (user_id, day)
+);
+alter table public.assistant_usage enable row level security;
+revoke all on public.assistant_usage from anon, authenticated;
+
+-- The owner chose US Eastern time for when a new day starts.
+create or replace function public.assistant_day()
+returns date
+language sql
+stable
+set search_path = ''
+as $$
+  select (now() at time zone 'America/New_York')::date;
+$$;
+
+-- Counts one question and returns the lesson it is about, or refuses. It is one
+-- step, so asking many times at once cannot pass the limit.
+create or replace function public.assistant_take(p_user uuid, p_grade text, p_lesson text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  wanted jsonb;
+  total int;
+begin
+  if exists (select 1 from public.account_deletions where user_id = p_user) then
+    raise exception 'account_closed';
+  end if;
+  if not exists (
+    select 1 from public.subscriptions
+    where user_id = p_user and plan = 'premium' and (ends_at is null or ends_at > now())
+  ) then
+    raise exception 'needs_premium';
+  end if;
+  select content into wanted from public.lessons where grade = p_grade and id = p_lesson;
+  if not found then
+    raise exception 'no_lesson';
+  end if;
+  insert into public.assistant_usage as u (user_id, day, used)
+  values (p_user, public.assistant_day(), 1)
+  on conflict (user_id, day) do update set used = u.used + 1 where u.used < 20
+  returning u.used into total;
+  if total is null then
+    raise exception 'daily_limit';
+  end if;
+  return jsonb_build_object('lesson', wanted, 'left', 20 - total);
+end;
+$$;
+
+-- For a question that could not be answered, so it does not count.
+create or replace function public.assistant_give_back(p_user uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.assistant_usage set used = used - 1
+  where user_id = p_user and day = public.assistant_day() and used > 0;
+$$;
+
+-- How many questions the person using the site has left today.
+create or replace function public.assistant_left()
+returns int
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select 20 - coalesce(
+    (select used from public.assistant_usage where user_id = (select auth.uid()) and day = public.assistant_day()), 0
+  );
+$$;
+revoke all on function public.assistant_day(), public.assistant_take(uuid, text, text), public.assistant_give_back(uuid), public.assistant_left() from public, anon, authenticated;
+grant execute on function public.assistant_take(uuid, text, text), public.assistant_give_back(uuid) to service_role;
+grant execute on function public.assistant_left() to authenticated;
+
+-- Tutoring bookings. The family pays through Stripe, then the owner is emailed.
+-- Each account can book once every 15 minutes. Only times and Stripe's payment
+-- form number are kept. What they typed is emailed, not stored here.
+drop function if exists public.tutoring_take(uuid);
+drop function if exists public.tutoring_give_back(uuid);
+create table if not exists public.tutoring_sent (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  sent_at timestamptz not null
+);
+create table if not exists public.tutoring_paid (
+  session text primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  claimed_at timestamptz not null default now(),
+  sent_at timestamptz
+);
+alter table public.tutoring_sent enable row level security;
+alter table public.tutoring_paid enable row level security;
+revoke all on public.tutoring_sent, public.tutoring_paid from anon, authenticated;
+
+-- What the payment service needs before someone books: their plan, which sets the
+-- price, and the seconds they still have to wait.
+create or replace function public.tutoring_check(p_user uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'closed', exists (select 1 from public.account_deletions where user_id = p_user),
+    'plan', coalesce((select plan from public.subscriptions where user_id = p_user and (ends_at is null or ends_at > now())), 'free'),
+    'wait', coalesce((select greatest(0, ceil(extract(epoch from sent_at + interval '15 minutes' - now())))::int from public.tutoring_sent where user_id = p_user), 0)
+  );
+$$;
+
+-- Makes sure each payment is emailed once, although Stripe and the website both
+-- report it. Returns 'send', 'sent' or 'busy'.
+create or replace function public.tutoring_claim(p_session text, p_user uuid)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.tutoring_paid as p (session, user_id) values (p_session, p_user)
+  on conflict (session) do update set claimed_at = now()
+    where p.sent_at is null and p.claimed_at < now() - interval '2 minutes';
+  if found then
+    return 'send';
+  end if;
+  return (select case when sent_at is null then 'busy' else 'sent' end from public.tutoring_paid where session = p_session);
+end;
+$$;
+
+-- Records that the email went, or lets go so it can be tried again.
+create or replace function public.tutoring_finish(p_session text, p_ok boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  person uuid;
+begin
+  if not p_ok then
+    delete from public.tutoring_paid where session = p_session and sent_at is null;
+    return;
+  end if;
+  update public.tutoring_paid set sent_at = now() where session = p_session returning user_id into person;
+  insert into public.tutoring_sent (user_id, sent_at) values (person, now())
+  on conflict (user_id) do update set sent_at = now();
+end;
+$$;
+revoke all on function public.tutoring_check(uuid), public.tutoring_claim(text, uuid), public.tutoring_finish(text, boolean) from public, anon, authenticated;
+grant execute on function public.tutoring_check(uuid), public.tutoring_claim(text, uuid), public.tutoring_finish(text, boolean) to service_role;

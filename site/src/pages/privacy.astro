@@ -1,0 +1,60 @@
+---
+// A draft for the owner's reviewer. Every statement here must match what the
+// site really does: update it when something is added. See docs/legal-review.md.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { business } from '../data/business';
+import { auth } from '../data/auth';
+---
+<BaseLayout title={`Privacy Policy | ${business.name}`} description="What we collect, why, and your choices." draft="This policy has not been reviewed yet.">
+  <div class="wrap narrow prose">
+    <h1>Privacy Policy</h1>
+    <p>Draft of December 28, 2026.</p>
+    <p>{business.name} offers math lessons and online tutoring to students in the United States. This page says what we collect, why, and what you can do about it. Questions go to <a href={`mailto:${business.email}`}>{business.email}</a>.</p>
+
+    <h2>What we collect</h2>
+    <p>You can browse the public pages without an account. We collect the following when you make one.</p>
+    <ul>
+      <li><strong>Account:</strong> the account holder's name, email address and password. The password is stored scrambled, so we cannot read it.</li>
+      <li><strong>Student:</strong> a first name or nickname, age and grade. Optionally: main course, learning goal, how confident the student feels, favorite ways to learn and time for math each week.</li>
+      <li><strong>Learning:</strong> finished lessons, quiz results, and the quiz shards that Free accounts use.</li>
+      <li><strong>Plan:</strong> which plan you have, when it renews, and the number that links your account to our payment company.</li>
+      <li><strong>Lesson assistant:</strong> how many questions were asked each day.</li>
+    </ul>
+    <p>If you book tutoring, the name, grade, topic and notes you enter go to Stripe with your payment and are emailed to us with your account's email address. Your name and email address are filled into the Calendly calendar, where you choose a time. The website's database keeps only when you booked and Stripe's reference for the payment.</p>
+    <p>If you email us, we receive what you send.</p>
+
+    <h2>Why we use it</h2>
+    <p>To sign you in, save progress, suggest suitable lessons, provide the plan you paid for, answer your messages and keep the site secure. We do not sell it, show advertising, or track you across other websites.</p>
+
+    <h2>Children</h2>
+    <p>A child under {auth.minimumAge} cannot create their own account. A parent or guardian creates it with their own email. Please use a nickname, not the child's full name. We do not ask a child for an email address, photo, birthday, school or location.</p>
+    <p>Parents and guardians may ask to see, correct or delete their child's information, or stop us collecting more, by emailing us.</p>
+
+    <h2>The lesson assistant</h2>
+    <p>Premium members can type questions to an AI assistant under each lesson. It is not a person and can make mistakes. Each question, the recent conversation and the lesson are sent to Anthropic, the company that makes the AI, to produce the answer. We do not save the questions or answers, so we cannot look them up later. Do not type names or other personal details.</p>
+
+    <h2>Companies that help us</h2>
+    <p>They receive only what their job needs, and handle it under their own privacy policies.</p>
+    <ul>
+      <li><strong>Supabase:</strong> accounts, sign-in and saved progress.</li>
+      <li><strong>Stripe:</strong> payments. Card details go straight to Stripe and never reach us. Stripe's payment form may set its own cookies.</li>
+      <li><strong>Calendly:</strong> choosing a tutoring time. Its calendar may set its own cookies.</li>
+      <li><strong>Bunny:</strong> lesson videos. Playing a video connects your device to Bunny.</li>
+      <li><strong>Anthropic:</strong> the lesson assistant.</li>
+      <li><strong>Hostinger:</strong> the website and our email. Like most web hosts, it records technical details of visits, such as internet addresses.</li>
+    </ul>
+    <p>We may also share information when the law requires it.</p>
+
+    <h2>What is stored on your device</h2>
+    <p>Your browser keeps you signed in and remembers your color theme, which panels you closed and your place in the welcome tour. We use no advertising or analytics trackers.</p>
+
+    <h2>Keeping and deleting</h2>
+    <p>We keep account information while the account is open. You can delete the account on My account. It closes at once and can be reopened for 14 days. After that the login, student details and progress are permanently deleted. Backups, system logs and payment records can remain longer, including an email address, where needed for security or required by law.</p>
+
+    <h2>Your choices</h2>
+    <p>You can change most student answers on My account. A grade can be changed once every 30 days. To get a copy of your information, correct something or ask a question, email us.</p>
+
+    <h2>Changes</h2>
+    <p>If this policy changes, we will update this page and its date. We will tell parents before any important change to how a child's information is used.</p>
+  </div>
+</BaseLayout>

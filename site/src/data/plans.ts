@@ -16,6 +16,12 @@ export interface Plan {
   features: string[];
 }
 
+/** One-on-one tutoring, chosen by the owner. Paid plans take a percentage off. */
+export const tutoring = { cents: 999, minutes: 30, percentOff: { free: 0, pro: 12, premium: 24 } };
+
+/** What one session costs on a plan, rounded down to a whole cent. */
+export const tutoringPrice = (plan: PlanId) => Math.floor((tutoring.cents * (100 - tutoring.percentOff[plan])) / 100);
+
 export const plans: Plan[] = [
   {
     id: 'free',
@@ -31,7 +37,7 @@ export const plans: Plan[] = [
     summary: 'Video lessons and extra practice to learn on your own.',
     price: { monthly: 1299, yearly: 12099 },
     action: 'Choose Pro',
-    features: ['Everything in Free', 'Quizzes with no shard limit', 'All video lessons', 'Extra practice sets with worked solutions', 'Every worksheet and answer key', 'Progress reports'],
+    features: ['Everything in Free', 'Quizzes with no shard limit', 'All video lessons', 'Extra practice sets with worked solutions', 'Every worksheet and answer key', 'Progress reports', `${tutoring.percentOff.pro}% off one-on-one tutoring`],
   },
   {
     id: 'premium',
@@ -39,7 +45,7 @@ export const plans: Plan[] = [
     summary: 'Everything in Pro, plus help from a tutor.',
     price: { monthly: 1999, yearly: 19999 },
     action: 'Choose Premium',
-    features: ['Everything in Pro', 'Monthly live group Q&A', 'Send in questions for a tutor to answer', 'Test prep study plans', 'Member prices on one-on-one tutoring'],
+    features: ['Everything in Pro', 'Monthly live group Q&A', 'Send in questions for a tutor to answer', 'Test prep study plans', `${tutoring.percentOff.premium}% off one-on-one tutoring`],
   },
 ];
 

@@ -1,0 +1,58 @@
+---
+// A draft for the owner's reviewer. Items marked "Not decided" need the owner's
+// answer before launch: see docs/legal-review.md.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { business } from '../data/business';
+import { auth } from '../data/auth';
+import { tutoring, tutoringPrice, usd } from '../data/plans';
+---
+<BaseLayout title={`Terms of Use | ${business.name}`} description="The rules for using the site, plans and tutoring." draft="These terms have not been reviewed, and some points are not decided.">
+  <div class="wrap narrow prose">
+    <h1>Terms of Use</h1>
+    <p>Draft of December 28, 2026.</p>
+    <p>These terms are between you and {business.name}. They apply when you use the site. If you do not agree with them, please do not use the site.</p>
+
+    <h2>Accounts</h2>
+    <p>You must give accurate information and keep your password private. A child under {auth.minimumAge} needs a parent or guardian to create the account. Anyone under 18 needs a parent or guardian's permission to use the site, and a parent or guardian should make any payment.</p>
+
+    <h2>Lessons and videos</h2>
+    <p>Lessons, videos, quizzes and worksheets are for your own learning. Do not copy, sell or share paid material, or try to get into parts of the site your plan does not include. We cannot promise any grade or test result.</p>
+
+    <h2>Lesson assistant</h2>
+    <p>The assistant is an AI and can be wrong. Check important answers with the lesson, a parent or a teacher. Use it only for the math in your lessons. It has a daily question limit. It is not for emergencies: in an emergency in the United States, call 911.</p>
+
+    <h2>Paid plans</h2>
+    <ul>
+      <li>Prices are on the <a href="/pricing/">Plans page</a>, in US dollars.</li>
+      <li>Pro and Premium renew automatically each month or year until you cancel.</li>
+      <li>Cancel any time on My account. The plan lasts until the end of the time you paid for.</li>
+      <li>Moving to a higher plan is charged at once for the time left. Moving to a lower plan starts when the paid time ends.</li>
+      <li>If a renewal payment fails, the plan stays on for 14 days while you fix it.</li>
+      <li>Deleting your account stops renewal.</li>
+    </ul>
+    <p>Plan payments are not refunded, including for time you do not use, except where the law requires it.</p>
+
+    <h2>Tutoring</h2>
+    <p>Tutoring is one-on-one and online, and is paid for separately from plans. A {tutoring.minutes}-minute session costs {usd(tutoringPrice('free'))}. With Pro it costs {usd(tutoringPrice('pro'))} ({tutoring.percentOff.pro}% off), and with Premium {usd(tutoringPrice('premium'))} ({tutoring.percentOff.premium}% off).</p>
+    <ul>
+      <li>Cancel at least 24 hours before the session starts for a full refund.</li>
+      <li>There is no refund if you cancel later than that, miss the session or arrive late.</li>
+      <li>If we cancel a session, you choose a full refund or a new time.</li>
+      <li>If the student is under 18, an adult must be there during a live session.</li>
+      <li>You need an account to book. You pay when you book, and can book once every 15 minutes.</li>
+    </ul>
+    <p><strong>Not decided: how to move a session you have booked.</strong></p>
+
+    <h2>Changes and ending access</h2>
+    <p>We may change or remove parts of the site. We may close an account that breaks these terms. If prices or these terms change in an important way, we will tell account holders before the change applies to them.</p>
+
+    <h2>Responsibility</h2>
+    <p>We work to keep the site accurate and available, but it is provided as it is and may contain mistakes or be unavailable at times. To the extent the law allows, we are not responsible for indirect losses from using it. Nothing here removes rights the law gives you.</p>
+
+    <h2>Governing law</h2>
+    <p>The laws of the Commonwealth of {business.state} apply to these terms.</p>
+
+    <h2>Contact</h2>
+    <p><a href={`mailto:${business.email}`}>{business.email}</a></p>
+  </div>
+</BaseLayout>

@@ -3,4 +3,6 @@
 // has answered docs/questions.md. Do not fill them with guesses.
 export const business = {
   name: "Daniel's Math Tutorials",
+  email: 'daniel@danielsmathtutorials.com',
+  state: 'Pennsylvania',
 };
