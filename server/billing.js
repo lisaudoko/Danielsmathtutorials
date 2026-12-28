@@ -2,6 +2,7 @@
 // Nothing is given out except by a signed webhook from Stripe, once per event.
 const pricing = require('../config/pricing.json');
 const { activePremium, wallet, MONTHLY } = require('./wallet');
+const { livePaid, liveTakenBack } = require('./live');
 
 const money = n => 'J$' + n.toLocaleString('en-US');
 const PRODUCTS = [
@@ -72,7 +73,8 @@ function billing({ db }) {
       `SELECT p.kind, p.amount, p.currency, p.status, p.created_at AS "date", p.receipt_url AS "receipt", s.first_name AS "student"
          FROM payments p LEFT JOIN students s ON s.id = p.student_id
         WHERE p.account_id=$1 ORDER BY p.created_at DESC LIMIT 50`, [req.who.account_id]);
-    res.json({ students: out, payments: payments.map(p => ({ ...p, name: product(p.kind)?.name || p.kind })) });
+    const LIVE = { live_single: 'Live session', live_pack: '4 live sessions' };
+    res.json({ students: out, payments: payments.map(p => ({ ...p, name: product(p.kind)?.name || LIVE[p.kind] || p.kind })) });
   };
 }
 
@@ -93,7 +95,7 @@ function cancel({ db, stripe }) {
 // ---------- webhook ----------
 // Each handler returns a function that runs inside one database transaction.
 // Any calls to Stripe happen first, so a failed call leaves nothing half done.
-function handlers({ db, stripe }) {
+function handlers({ db, stripe, mail, appUrl }) {
   async function owner(t, metadata) {
     const [s] = await t.query('SELECT id, account_id FROM students WHERE id=$1 AND account_id=$2',
       [Number(metadata?.studentId) || 0, Number(metadata?.accountId) || 0]);
@@ -103,6 +105,7 @@ function handlers({ db, stripe }) {
 
   async function sessionPaid(event) {
     const s = event.data.object, item = product(s.metadata?.product);
+    if (s.metadata?.booking) return livePaid(event, { db, stripe, mail, appUrl });
     if (!item) return null;
     const pi = idOf(s.payment_intent);
     let receipt = null;
@@ -198,6 +201,7 @@ function handlers({ db, stripe }) {
       const [now] = await t.query('SELECT status FROM payments WHERE id=$1 FOR UPDATE', [p.id]);
       if (now.status === 'refunded' || now.status === 'disputed') return;
       await t.query('UPDATE payments SET status=$2 WHERE id=$1', [p.id, status]);
+      if (p.kind.startsWith('live_')) await liveTakenBack(t, p.id);
       if (p.questions && p.student_id) {
         const [c] = await t.query('SELECT paid FROM credits WHERE student_id=$1 FOR UPDATE', [p.student_id]);
         const n = Math.min(c?.paid || 0, p.questions); // used questions cannot be taken back
@@ -244,8 +248,8 @@ function handlers({ db, stripe }) {
   };
 }
 
-function webhook({ db, stripe, secret }) {
-  const on = stripe && handlers({ db, stripe });
+function webhook({ db, stripe, secret, mail, appUrl }) {
+  const on = stripe && handlers({ db, stripe, mail, appUrl });
   return async (req, res) => {
     if (!stripe || !secret) return res.status(503).end();
     let event;
@@ -254,10 +258,13 @@ function webhook({ db, stripe, secret }) {
     const [seen] = await db.query('SELECT 1 AS x FROM stripe_events WHERE id=$1', [event.id]);
     if (!seen && on[event.type]) {
       const apply = await on[event.type](event);
+      let after;
       if (apply) await db.tx(async t => {
         const [first] = await t.query('INSERT INTO stripe_events (id, type) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id', [event.id, event.type]);
-        if (first) await apply(t);
+        if (first) after = await apply(t);
       });
+      // Emails and refunds go out only once the change is saved.
+      if (typeof after === 'function') await after().catch(e => console.error(e.message));
     }
     res.json({ received: true });
   };

@@ -3,6 +3,7 @@ const { connect, migrate } = require('./db');
 const { mailer } = require('./mail');
 const { createApp } = require('./app');
 const { sweep } = require('./ask');
+const { sweepLive, seedTutors } = require('./live');
 const Anthropic = require('@anthropic-ai/sdk');
 const Stripe = require('stripe');
 
@@ -25,17 +26,24 @@ const Stripe = require('stripe');
   // Real money only when the launch checklist is done.
   if (key?.startsWith('sk_live') && env.ALLOW_LIVE_PAYMENTS !== 'yes') throw new Error('Live Stripe key: set ALLOW_LIVE_PAYMENTS=yes once the launch checklist is complete.');
   if (!key) console.log('No STRIPE_SECRET_KEY: payments are off.');
+  const stripe = key ? new Stripe(key) : null;
+  const mail = mailer({ apiKey: env.EMAIL_API_KEY, from: env.EMAIL_FROM, production });
+  const appUrl = (env.APP_URL || `http://localhost:${port}`).replace(/\/$/, '');
+  await seedTutors(db, (env.TUTOR_EMAILS || '').split(','), (env.TUTOR_NAMES || '').split(','));
+  const live = () => sweepLive({ db, stripe, mail, appUrl }).catch(e => console.error(e.message));
+  await live();
+  setInterval(live, 3e5).unref();
   const app = createApp({
-    stripe: key ? new Stripe(key) : null,
+    stripe,
     webhookSecret: env.STRIPE_WEBHOOK_SECRET,
     db,
     production,
     claude,
     model: env.ANTHROPIC_MODEL || 'claude-opus-5-6',
     adminEmail: env.ADMIN_EMAIL,
-    mail: mailer({ apiKey: env.EMAIL_API_KEY, from: env.EMAIL_FROM, production }),
+    mail,
     secret: env.SESSION_SECRET || 'local-only-not-secret',
-    appUrl: (env.APP_URL || `http://localhost:${port}`).replace(/\/$/, '')
+    appUrl
   });
   app.listen(port, () => console.log(`Ackee Prep is running at http://localhost:${port}`));
 })().catch(e => { console.error(e.message); process.exit(1); });

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live sessions · Ackee Prep</title><link rel="stylesheet" href="account.css"></head><body><main>
+<a class="tap" href="/">← Ackee Prep</a>
+<h1>Live sessions</h1>
+<p id="note" role="status"></p>
+<div id="signin" hidden><p>Sign in to ask for a live session.</p><a class="tap" href="signin.html">Sign in</a></div>
+<div id="page" hidden>
+<h2>Your sessions</h2>
+<div id="list"></div>
+
+<h2>Ask for a session</h2>
+<p class="mut">Maths, Biology, Chemistry and Physics only. Tutors are not waiting online. A session happens only after a parent or guardian pays and a tutor confirms.</p>
+<form id="ask">
+<div id="whobox"><label for="who">Student</label><select id="who"></select></div>
+<label for="subject">Subject</label><select id="subject"></select>
+<label for="topic">Topic</label><select id="topic"></select>
+<label for="tutor">Tutor</label><select id="tutor"></select>
+<label for="date">Date</label><input type="date" id="date" required>
+<label for="time">Time (Jamaica)</label><select id="time" required><option value="">Choose a date first</option></select>
+<p class="mut" id="price"></p>
+<button class="go">Ask for this time</button>
+</form>
+
+<h2>Rules</h2>
+<ul>
+<li>Cancel at least 24 hours before, or before a tutor has confirmed: full refund.</li>
+<li>Cancel later than that, or miss the session: no refund.</li>
+<li>If the tutor cancels or does not come: a full refund or a free new time, your choice.</li>
+<li>If no tutor confirms in time: full refund.</li>
+<li>In a pack of 4, each session counts as a quarter of the pack price.</li>
+</ul>
+</div>
+</main><script src="live.js"></script></body></html>

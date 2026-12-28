@@ -33,7 +33,7 @@ document.addEventListener('submit', async e => {
       if (url === '/api/confirm') body.token = token;
       const out = await api(url, body);
       if (url === '/api/signup') { form.hidden = true; say('Check your email for a link. It works for 24 hours.'); }
-      else location.href = out.role === 'parent' ? 'family.html' : '/';
+      else location.href = out.role === 'parent' ? 'family.html' : out.role === 'tutor' ? 'tutor.html' : '/';
     }
   } catch (err) { say(err.message); }
   button.disabled = false;

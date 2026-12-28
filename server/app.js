@@ -5,6 +5,7 @@ const { askHandler } = require('./ask');
 const billingRoutes = require('./billing');
 const { premiumHandler } = require('./premium');
 const { wallet } = require('./wallet');
+const { liveRoutes } = require('./live');
 const FREE_QUESTIONS = require('../config/pricing.json').free.aiQuestions;
 const { hashPassword, checkPassword, newLoginCode, cleanCode, limiter } = require('./security');
 
@@ -27,7 +28,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
     next();
   });
   app.post('/api/stripe/webhook', express.raw({ type: '*/*', limit: '1mb' }),
-    billingRoutes.webhook({ db, stripe, secret: webhookSecret }));
+    billingRoutes.webhook({ db, stripe, secret: webhookSecret, mail, appUrl }));
 
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -135,7 +136,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
     const { token, password } = req.body || {};
     const [a] = await db.query(
       `SELECT a.id, a.role, a.password_hash FROM email_tokens e JOIN accounts a ON a.id = e.account_id
-        WHERE e.token_hash=$1 AND e.expires_at > now()`, [hmac(String(token || ''))]);
+        WHERE e.token_hash=$1 AND e.expires_at > now() AND a.role <> 'tutor'`, [hmac(String(token || ''))]);
     if (!a) return fail(res, 400, 'This link has expired or was already used. Sign up again.');
     if (typeof password !== 'string' || !await checkPassword(password, a.password_hash)) return fail(res, 401, 'That password is not right.');
     await db.query('UPDATE accounts SET email_confirmed_at=now() WHERE id=$1', [a.id]);
@@ -234,6 +235,44 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   app.get('/api/billing', buyer, billingRoutes.billing({ db }));
   app.post('/api/billing/cancel', buyer, billingRoutes.cancel({ db, stripe }));
   app.get('/api/premium.js', premiumHandler({ db, session, file: premiumFile }));
+
+  liveRoutes(app, { db, stripe, mail, appUrl, need, adminEmail });
+
+  // Tutors set their own password from a link sent to the address the owner listed.
+  app.post('/api/tutor/link', async (req, res) => {
+    const email = cleanEmail(req.body?.email);
+    if (!limits.email(req.ip)) return slow(res);
+    const [t] = await db.query('SELECT id FROM tutors WHERE email=$1 AND active', [email]);
+    const [old] = await db.query('SELECT id, role, email_confirmed_at FROM accounts WHERE email=$1', [email]);
+    if (t && !(old && old.role !== 'tutor' && old.email_confirmed_at)) {
+      const token = newToken();
+      await db.tx(async q => {
+        let id = old?.role === 'tutor' ? old.id : null;
+        if (!id) {
+          if (old) await q.query('DELETE FROM accounts WHERE id=$1', [old.id]);
+          [{ id }] = await q.query(`INSERT INTO accounts (email, password_hash, role) VALUES ($1,'not set','tutor') RETURNING id`, [email]);
+        }
+        await q.query('INSERT INTO email_tokens (token_hash, account_id, expires_at) VALUES ($1,$2,$3)', [hmac(token), id, new Date(Date.now() + 36e5)]);
+      });
+      await mail({ to: email, subject: 'Set your Ackee Prep tutor password', text: `Open this link within an hour:\n${appUrl}/tutor.html#${token}\nIf you did not ask for it, ignore this email.` })
+        .catch(e => console.error(e.message));
+    }
+    res.status(202).json({ ok: true }); // the same answer for any address
+  });
+
+  app.post('/api/tutor/password', async (req, res) => {
+    if (!limits.email(req.ip)) return slow(res);
+    const { token, password } = req.body || {};
+    if (typeof password !== 'string' || password.length < 10 || password.length > 200) return fail(res, 400, 'Use a password of at least 10 characters.');
+    const [a] = await db.query(`SELECT a.id, a.role FROM email_tokens e JOIN accounts a ON a.id=e.account_id
+      WHERE e.token_hash=$1 AND e.expires_at > now() AND a.role='tutor'`, [hmac(String(token || ''))]);
+    if (!a) return fail(res, 400, 'This link has expired or was already used. Ask for a new one.');
+    await db.query('UPDATE accounts SET password_hash=$2, email_confirmed_at=now() WHERE id=$1', [a.id, await hashPassword(password)]);
+    await db.query('UPDATE tutors SET account_id=$1 WHERE email=(SELECT email FROM accounts WHERE id=$1)', [a.id]);
+    await db.query('DELETE FROM email_tokens WHERE account_id=$1', [a.id]);
+    await db.query('DELETE FROM sessions WHERE account_id=$1', [a.id]);
+    await startAccountSession(req, res, a);
+  });
 
   app.post('/api/ask', student, askHandler({ db, claude, model, mail, adminEmail }));
 
