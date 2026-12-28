@@ -21,10 +21,38 @@
   overflow: hidden;
   font-size: 1rem;
 }
-.assistant header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.4rem 0.4rem 1rem; background: var(--night); color: #fff; }
-.assistant h2 { font-size: 1.0625rem; }
-.assistant header button { width: 2.75rem; height: 2.75rem; border: 0; background: none; color: inherit; font-size: 1.7rem; line-height: 1; cursor: pointer; }
+.assistant header { display: flex; align-items: center; gap: 0.15rem; padding: 0.4rem; background: var(--night); color: #fff; cursor: move; touch-action: none; user-select: none; }
+.assistant h2 { flex: 1; min-width: 0; font-size: 1.0625rem; }
+.assistant header button { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font-size: 1.7rem; line-height: 1; cursor: pointer; }
 .assistant header button:focus-visible { outline-color: #fff; }
+.assistant header .grip { cursor: move; }
+.assistant header svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.assistant header .grip svg { stroke-width: 3; }
+/* Unseen strips along the edges and corners, to drag for a new size. */
+.assistant .edge { position: absolute; touch-action: none; --grab: 6px; }
+.assistant .n, .assistant .s { left: 0; right: 0; height: var(--grab); cursor: ns-resize; }
+.assistant .e, .assistant .w { top: 0; bottom: 0; width: var(--grab); cursor: ew-resize; }
+.assistant .ne, .assistant .nw, .assistant .se, .assistant .sw { width: calc(2 * var(--grab)); height: calc(2 * var(--grab)); cursor: nesw-resize; }
+.assistant .nw, .assistant .se { cursor: nwse-resize; }
+.assistant .n, .assistant .ne, .assistant .nw { top: 0; }
+.assistant .s, .assistant .se, .assistant .sw { bottom: 0; }
+.assistant .e, .assistant .ne, .assistant .se { right: 0; }
+.assistant .w, .assistant .nw, .assistant .sw { left: 0; }
+/* A finger needs a wider strip than a mouse. */
+@media (pointer: coarse) {
+  .assistant .edge { --grab: 12px; }
+}
+.assistant .thinking { display: flex; gap: 0.35rem; align-items: center; height: 1.5rem; }
+.assistant .thinking i { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--accent); animation: thinking 1.2s ease-in-out infinite; }
+.assistant .thinking i:nth-of-type(2) { animation-delay: 0.15s; }
+.assistant .thinking i:nth-of-type(3) { animation-delay: 0.3s; }
+@keyframes thinking {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-0.4rem); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant .thinking i { animation: none; }
+}
 .assistant .talk { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 1rem 1rem; }
 .assistant .greeting { padding: 0.7rem 0.9rem; border-radius: 1rem; background: var(--tint); }
 .assistant .note { margin-top: 0.5rem; color: var(--ink-soft); font-size: 0.8125rem; text-align: center; }

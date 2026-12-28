@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadLesson, type Lesson } from '../../lib/lessons';
+import type { PlanId } from '../../data/plans';
 import { getPlan } from '../../lib/plan';
 import { hasVideo } from '../../lib/videos';
 import { finishQuiz, loadShards, mostShards, nextShards, watchShards, type Shards } from '../../lib/shards';
@@ -19,7 +20,7 @@ interface Props {
   calculator?: CalculatorKind;
 }
 
-type State = { status: 'checking' | 'locked' | 'failed' } | { status: 'open'; lesson: Lesson; video: boolean; premium: boolean };
+type State = { status: 'checking' | 'locked' | 'failed' } | { status: 'open'; lesson: Lesson; video: boolean; plan: PlanId };
 
 export default function LessonView({ grade, id, next, calculator }: Props) {
   const [state, setState] = useState<State>({ status: 'checking' });
@@ -29,7 +30,7 @@ export default function LessonView({ grade, id, next, calculator }: Props) {
     // The plan is loaded too, for the video button and the assistant.
     Promise.all([loadLesson(grade, id), hasVideo(grade, id), getPlan()]).then(
       ([lesson, video, plan]) => {
-        if (lesson) return setState({ status: 'open', lesson, video, premium: plan === 'premium' });
+        if (lesson) return setState({ status: 'open', lesson, video, plan });
         // The saved login has ended, so bring back the log in and sign up links.
         document.documentElement.classList.remove('logged-in');
         setState({ status: 'locked' });
@@ -44,7 +45,7 @@ export default function LessonView({ grade, id, next, calculator }: Props) {
         <>
           {state.video && <WatchLesson grade={grade} id={id} />}
           <LessonPages lesson={state.lesson} grade={grade} id={id} next={next} />
-          {state.premium && <><div className="assistant-space" /><Assistant grade={grade} id={id} /></>}
+          {state.plan !== 'free' && <><div className="assistant-space" /><Assistant grade={grade} id={id} plan={state.plan} /></>}
           {calculator && <Calculator kind={calculator} />}
         </>
       );
@@ -107,6 +108,7 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
   const [round, setRound] = useState(0);
   const [saving, setSaving] = useState<'' | 'saving' | 'saved' | 'failed'>('');
   const [perfectUnit, setPerfectUnit] = useState(false);
+  const [tokens, setTokens] = useState(0);
   const [shards, setShards] = useState<Shards | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const practice = lesson.examples.length + 1;
@@ -136,7 +138,7 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
   function save() {
     setSaving('saving');
     finishQuiz(grade, id).then(
-      (perfect) => { setPerfectUnit(perfect); setSaving('saved'); },
+      (result) => { setPerfectUnit(result.perfect); setTokens(result.tokens); setSaving('saved'); },
       () => setSaving('failed'),
     );
   }
@@ -217,6 +219,7 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
           {saving === 'saving' && 'Saving...'}
           {saving === 'saved' && 'Lesson finished and saved.'}
           {saving === 'saved' && perfectUnit && ` Every quiz in this unit is perfect.${unlimited ? '' : shards?.amount === mostShards ? ' Your shards are full.' : ' You earned 1 shard.'}`}
+          {saving === 'saved' && tokens > 0 && ` You finished the unit and earned ${tokens} tokens for Danny.`}
           {saving === 'failed' && <>Your result could not be saved. <button type="button" onClick={save}>Try again</button></>}
         </p>
         {finished && (

@@ -581,6 +581,7 @@ declare
   answered int;
   points int;
   earned boolean := false;
+  tokens int;
 begin
   select jsonb_array_length(content -> 'checks') into questions
   from public.lessons where grade = p_grade and id = p_lesson;
@@ -608,7 +609,8 @@ begin
   if earned then
     update public.shards set amount = least(10, mine.amount + 1) where student_id = learner returning * into mine;
   end if;
-  return jsonb_build_object('score', points, 'total', questions, 'perfect_unit', earned, 'shards', public.shard_report(mine));
+  tokens := public.award_tokens(auth.uid(), learner, p_grade, this_unit);
+  return jsonb_build_object('score', points, 'total', questions, 'perfect_unit', earned, 'tokens', tokens, 'shards', public.shard_report(mine));
 end;
 $$;
 revoke all on function public.my_learner(), public.count_shards(uuid), public.shard_report(public.shards), public.my_shards(),
@@ -679,30 +681,111 @@ create trigger save_first_student
 create extension if not exists pg_cron with schema pg_catalog;
 select cron.schedule('delete-closed-accounts', '17 * * * *', 'select public.delete_closed_accounts()');
 
--- The lesson assistant, for Premium. Each person can ask 20 questions a day.
--- Only a count is kept, never the questions or the answers. The assistant
--- service in supabase/functions/assistant is the only thing that can add to it.
-create table if not exists public.assistant_usage (
-  user_id uuid not null references auth.users (id) on delete cascade,
-  day date not null,
-  used smallint not null default 0,
-  primary key (user_id, day)
+-- The lesson assistant, for Pro and Premium. Questions are paid for with tokens, and a
+-- longer answer uses more. One token is about a tenth of a cent of the owner's
+-- cost. Premium gets 2,000 each month and Pro 1,000. With Premium, finishing every
+-- lesson of a unit in the registered grade earns 50 more, once. Earned tokens do
+-- not run out. Only
+-- counts are kept, never the questions or the answers.
+drop function if exists public.assistant_give_back(uuid);
+drop function if exists public.assistant_day() cascade;
+drop table if exists public.assistant_usage;
+create table if not exists public.assistant_tokens (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  -- The month the allowance below was last used in.
+  month date not null,
+  used int not null default 0 check (used >= 0),
+  earned int not null default 0 check (earned >= 0)
 );
-alter table public.assistant_usage enable row level security;
-revoke all on public.assistant_usage from anon, authenticated;
+create table if not exists public.token_units (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  grade text not null,
+  unit text not null,
+  earned_at timestamptz not null default now(),
+  primary key (user_id, grade, unit)
+);
+alter table public.assistant_tokens enable row level security;
+alter table public.token_units enable row level security;
+revoke all on public.assistant_tokens, public.token_units from anon, authenticated;
 
--- The owner chose US Eastern time for when a new day starts.
-create or replace function public.assistant_day()
+-- The first day of this month, in US Eastern time, which the owner chose.
+create or replace function public.assistant_month()
 returns date
 language sql
 stable
 set search_path = ''
 as $$
-  select (now() at time zone 'America/New_York')::date;
+  select date_trunc('month', now() at time zone 'America/New_York')::date;
 $$;
 
--- Counts one question and returns the lesson it is about, or refuses. It is one
--- step, so asking many times at once cannot pass the limit.
+-- The tokens a month that come with this person's plan now.
+create or replace function public.assistant_allowance(p_user uuid)
+returns int
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select case plan when 'premium' then 2000 when 'pro' then 1000 else 0 end
+      from public.subscriptions where user_id = p_user and (ends_at is null or ends_at > now())),
+    0
+  );
+$$;
+
+-- This person's row, started if needed, with the allowance renewed in a new
+-- month. It stays locked, so two questions at once are handled in turn.
+create or replace function public.assistant_row(p_user uuid)
+returns public.assistant_tokens
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  mine public.assistant_tokens;
+begin
+  insert into public.assistant_tokens (user_id, month) values (p_user, public.assistant_month()) on conflict (user_id) do nothing;
+  select * into mine from public.assistant_tokens where user_id = p_user for update;
+  if mine.month <> public.assistant_month() then
+    update public.assistant_tokens set month = public.assistant_month(), used = 0 where user_id = p_user returning * into mine;
+  end if;
+  return mine;
+end;
+$$;
+
+-- Pays out for a finished unit and returns the tokens earned, usually 0. A lesson
+-- course belongs to a grade, as in site/src/data/courses.ts.
+create or replace function public.award_tokens(p_user uuid, p_student uuid, p_grade text, p_unit text)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  belongs text := case when p_grade like 'calculus-%' then 'college' else p_grade end;
+begin
+  if not exists (select 1 from public.subscriptions where user_id = p_user and plan = 'premium' and (ends_at is null or ends_at > now()))
+    or not exists (select 1 from public.students where id = p_student and grade = belongs)
+    or exists (
+      select 1 from public.lessons l
+      left join public.progress p on p.student_id = p_student and p.grade = l.grade and p.lesson = l.id
+      where l.grade = p_grade and split_part(l.id, '-', 1) = p_unit and p.lesson is null
+    )
+  then
+    return 0;
+  end if;
+  insert into public.token_units (user_id, grade, unit) values (p_user, p_grade, p_unit) on conflict do nothing;
+  if not found then
+    return 0;
+  end if;
+  perform public.assistant_row(p_user);
+  update public.assistant_tokens set earned = earned + 50 where user_id = p_user;
+  return 50;
+end;
+$$;
+
+-- Before Claude is called: checks the plan and sets aside up to 40 tokens,
+-- because the real cost is only known afterward. Returns the lesson too.
 create or replace function public.assistant_take(p_user uuid, p_grade text, p_lesson text)
 returns jsonb
 language plpgsql
@@ -711,44 +794,59 @@ set search_path = ''
 as $$
 declare
   wanted jsonb;
-  total int;
+  mine public.assistant_tokens;
+  allowance int := public.assistant_allowance(p_user);
+  hold int;
+  from_month int;
 begin
   if exists (select 1 from public.account_deletions where user_id = p_user) then
     raise exception 'account_closed';
   end if;
-  if not exists (
-    select 1 from public.subscriptions
-    where user_id = p_user and plan = 'premium' and (ends_at is null or ends_at > now())
-  ) then
-    raise exception 'needs_premium';
+  if allowance = 0 then
+    raise exception 'needs_plan';
   end if;
   select content into wanted from public.lessons where grade = p_grade and id = p_lesson;
   if not found then
     raise exception 'no_lesson';
   end if;
-  insert into public.assistant_usage as u (user_id, day, used)
-  values (p_user, public.assistant_day(), 1)
-  on conflict (user_id, day) do update set used = u.used + 1 where u.used < 20
-  returning u.used into total;
-  if total is null then
-    raise exception 'daily_limit';
+  mine := public.assistant_row(p_user);
+  hold := least(40, greatest(0, allowance - mine.used) + mine.earned);
+  if hold = 0 then
+    raise exception 'out_of_tokens';
   end if;
-  return jsonb_build_object('lesson', wanted, 'left', 20 - total);
+  -- This month's allowance is used first, so earned tokens are kept longest.
+  from_month := least(hold, greatest(0, allowance - mine.used));
+  update public.assistant_tokens set used = used + from_month, earned = earned - (hold - from_month) where user_id = p_user;
+  return jsonb_build_object('lesson', wanted, 'month', mine.month, 'from_month', from_month, 'from_earned', hold - from_month);
 end;
 $$;
 
--- For a question that could not be answered, so it does not count.
-create or replace function public.assistant_give_back(p_user uuid)
-returns void
-language sql
+-- After the answer: returns what was set aside, charges the real cost and returns
+-- the tokens left. A cost of 0 is for a question that could not be answered.
+create or replace function public.assistant_settle(p_user uuid, p_month date, p_from_month int, p_from_earned int, p_cost int)
+returns int
+language plpgsql
 security definer
 set search_path = ''
 as $$
-  update public.assistant_usage set used = used - 1
-  where user_id = p_user and day = public.assistant_day() and used > 0;
+declare
+  mine public.assistant_tokens := public.assistant_row(p_user);
+  allowance int := public.assistant_allowance(p_user);
+  spent int;
+  extra int;
+  from_month int;
+begin
+  spent := greatest(0, mine.used - case when mine.month = p_month then p_from_month else 0 end);
+  extra := mine.earned + p_from_earned;
+  from_month := least(p_cost, greatest(0, allowance - spent));
+  spent := spent + from_month;
+  extra := greatest(0, extra - (p_cost - from_month));
+  update public.assistant_tokens set used = spent, earned = extra where user_id = p_user;
+  return greatest(0, allowance - spent) + extra;
+end;
 $$;
 
--- How many questions the person using the site has left today.
+-- How many tokens the person using the site has.
 create or replace function public.assistant_left()
 returns int
 language sql
@@ -756,12 +854,14 @@ stable
 security definer
 set search_path = ''
 as $$
-  select 20 - coalesce(
-    (select used from public.assistant_usage where user_id = (select auth.uid()) and day = public.assistant_day()), 0
-  );
+  select greatest(0, public.assistant_allowance((select auth.uid()))
+      - coalesce((select case when month = public.assistant_month() then used else 0 end
+          from public.assistant_tokens where user_id = (select auth.uid())), 0))
+    + coalesce((select earned from public.assistant_tokens where user_id = (select auth.uid())), 0);
 $$;
-revoke all on function public.assistant_day(), public.assistant_take(uuid, text, text), public.assistant_give_back(uuid), public.assistant_left() from public, anon, authenticated;
-grant execute on function public.assistant_take(uuid, text, text), public.assistant_give_back(uuid) to service_role;
+revoke all on function public.assistant_month(), public.assistant_allowance(uuid), public.assistant_row(uuid), public.award_tokens(uuid, uuid, text, text),
+  public.assistant_take(uuid, text, text), public.assistant_settle(uuid, date, int, int, int), public.assistant_left() from public, anon, authenticated;
+grant execute on function public.assistant_take(uuid, text, text), public.assistant_settle(uuid, date, int, int, int) to service_role;
 grant execute on function public.assistant_left() to authenticated;
 
 -- Tutoring bookings. The family pays through Stripe, then the owner is emailed.

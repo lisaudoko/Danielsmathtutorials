@@ -75,11 +75,11 @@ export async function answerQuestion(grade: string, lesson: string, question: nu
 }
 
 /** Saves a finished quiz. True when it completed a perfect unit for the first time. */
-export async function finishQuiz(grade: string, lesson: string): Promise<boolean> {
-  if (isDraft()) return false;
+export async function finishQuiz(grade: string, lesson: string): Promise<{ perfect: boolean; tokens: number }> {
+  if (isDraft()) return { perfect: false, tokens: 0 };
   const data = await ask('finish_quiz', { p_grade: grade, p_lesson: lesson });
   update(data.shards);
-  return data.perfect_unit;
+  return { perfect: data.perfect_unit, tokens: data.tokens ?? 0 };
 }
 
 /** For example: "3 more in 42 minutes". */

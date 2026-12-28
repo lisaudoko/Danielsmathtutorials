@@ -1,26 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import { askAssistant, longestQuestion, questionsLeft, type Message } from '../../lib/assistant';
+import { askAssistant, longestQuestion, tokensLeft, type Message } from '../../lib/assistant';
 import MathText from './MathText';
+import { sides, useMovableBox } from './useMovableBox';
 import './assistant.css';
 
 interface Props {
   grade: string;
   id: string;
+  plan: 'pro' | 'premium';
 }
 
 const problems: Record<string, string> = {
-  daily_limit: 'You have used all of today’s questions. You can ask again tomorrow.',
-  needs_premium: 'The lesson assistant is part of Premium.',
+  needs_plan: 'The lesson assistant is part of Pro and Premium.',
   not_logged_in: 'Please log in again to use the assistant.',
   account_closed: 'This account is closed.',
   no_lesson: 'The assistant is not ready for this lesson yet.',
 };
 
 /**
- * A chat box for Premium members that floats in the bottom corner of a lesson.
+ * A chat box for Pro and Premium members that floats in the bottom corner of a lesson.
  * The calculator has the other corner. What is typed is gone when the page closes.
  */
-export default function Assistant({ grade, id }: Props) {
+export default function Assistant({ grade, id, plan }: Props) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState('');
@@ -31,8 +32,14 @@ export default function Assistant({ grade, id }: Props) {
   const input = useRef<HTMLTextAreaElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const box = useMovableBox();
+  // The question being answered, shown while the AI thinks.
+  const [waiting, setWaiting] = useState('');
 
-  useEffect(() => { questionsLeft().then(setLeft); }, []);
+  const [used, setUsed] = useState(0);
+
+  // Asked again each time the box opens, because finishing a unit earns tokens.
+  useEffect(() => { if (open) tokensLeft().then(setLeft); }, [open]);
 
   // The keyboard follows the box when it opens, and returns when it closes.
   useEffect(() => {
@@ -44,8 +51,8 @@ export default function Assistant({ grade, id }: Props) {
   // Shows a new answer from its first line.
   useEffect(() => {
     const newest = log.current?.lastElementChild as HTMLElement | null | undefined;
-    if (messages.length && newest) log.current!.scrollTop = newest.offsetTop - 12;
-  }, [messages, open]);
+    if ((messages.length || waiting) && newest) log.current!.scrollTop = newest.offsetTop - 12;
+  }, [messages, waiting, open]);
 
   async function ask(event: { preventDefault: () => void }) {
     event.preventDefault();
@@ -54,18 +61,25 @@ export default function Assistant({ grade, id }: Props) {
     const asked: Message[] = [...messages, { role: 'user', content }];
     setBusy(true);
     setProblem('');
+    setWaiting(content);
+    setQuestion('');
     try {
       const reply = await askAssistant(grade, id, asked);
       setMessages([...asked, { role: 'assistant', content: reply.answer }]);
       setLeft(reply.left);
-      setQuestion('');
+      setUsed(reply.used);
     } catch (error) {
       console.warn(error);
       const code = (error as Error).message;
-      if (code === 'daily_limit') setLeft(0);
-      // The question stays in the box, so it can be sent again.
-      setProblem(problems[code] ?? 'The assistant could not answer. Please try again in a moment.');
+      if (code === 'out_of_tokens') setLeft(0);
+      // The question goes back in the box, so it can be sent again.
+      setQuestion(content);
+      const spent = plan === 'premium'
+        ? 'You have used all your tokens. You get 2,000 more on the 1st, and finishing a unit in your grade earns 50.'
+        : 'You have used all your tokens. You get 1,000 more on the 1st.';
+      setProblem(code === 'out_of_tokens' ? spent : problems[code] ?? 'The assistant could not answer. Please try again in a moment.');
     }
+    setWaiting('');
     setBusy(false);
   }
 
@@ -81,13 +95,18 @@ export default function Assistant({ grade, id }: Props) {
   return (
     <section
       className="assistant no-print"
+      ref={box.ref}
+      style={box.style}
       role="dialog"
       aria-labelledby="assistant-title"
       onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}
     >
-      <header>
+      <header {...box.bar}>
+        <button type="button" className="grip" aria-label="Move the box with the arrow keys. Hold Shift to resize it." title="Drag to move" {...box.move}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" /></svg>
+        </button>
         <h2 id="assistant-title">Danny (math assistant)</h2>
-        <button type="button" aria-label="Close the assistant" onClick={() => setOpen(false)}>×</button>
+        <button type="button" aria-label="Close the assistant" onPointerDown={(event) => event.stopPropagation()} onClick={() => setOpen(false)}>×</button>
       </header>
 
       <div className="talk" ref={log} role="log" aria-label="Conversation">
@@ -98,6 +117,21 @@ export default function Assistant({ grade, id }: Props) {
             <p><MathText text={message.content} /></p>
           </div>
         ))}
+        {waiting && (
+          <>
+            <div className="said mine">
+              <strong>You</strong>
+              <p><MathText text={waiting} /></p>
+            </div>
+            <div className="said reply">
+              <strong>Danny (AI)</strong>
+              <p className="thinking">
+                <span className="visually-hidden">Danny is thinking</span>
+                <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
+              </p>
+            </div>
+          </>
+        )}
       </div>
 
       <form onSubmit={ask}>
@@ -116,11 +150,13 @@ export default function Assistant({ grade, id }: Props) {
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) ask(event); }}
         />
         <div>
-          <span role="status">{busy ? 'Thinking...' : left !== null && `${left === 1 ? '1 question' : `${left} questions`} left today`}</span>
+          <span role="status">{busy ? 'Thinking...' : left !== null && `${left.toLocaleString('en-US')} tokens left${used ? `, last answer used ${used}` : ''}`}</span>
           <button className="button" type="submit" disabled={busy || left === 0 || !question.trim()}>Ask</button>
         </div>
         <p className="note">Danny is an AI. Do not type personal or sensitive information.</p>
       </form>
+
+      {sides.map((side) => <div key={side} className={`edge ${side}`} aria-hidden="true" {...box.edge(side)} />)}
     </section>
   );
 }
