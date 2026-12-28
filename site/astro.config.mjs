@@ -24,11 +24,22 @@ const privateLessonPreview = {
   },
 };
 
+// The live host shows ackeeprep/index.html for /ackeeprep/. The preview needs telling.
+const ackeePrepPreview = {
+  name: 'ackee-prep-preview',
+  configureServer(server) {
+    server.middlewares.use((request, response, next) => {
+      if (request.url === '/ackeeprep/' || request.url.startsWith('/ackeeprep/?')) request.url = request.url.replace('/ackeeprep/', '/ackeeprep/index.html');
+      next();
+    });
+  },
+};
+
 export default defineConfig({
   output: 'static',
   trailingSlash: 'always',
   devToolbar: { enabled: false },
   server: { host: 'localhost', port: 4321 },
   integrations: [react()],
-  vite: { plugins: [privateLessonPreview] },
+  vite: { plugins: [privateLessonPreview, ackeePrepPreview] },
 });

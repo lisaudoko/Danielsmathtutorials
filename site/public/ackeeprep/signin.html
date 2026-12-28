@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Ackee Prep</title><link rel="stylesheet" href="account.css"></head><body><main>
+<a class="tap" href="./">← Ackee Prep</a>
+<h1>Sign in</h1>
+<div id="signedin" class="box" hidden><p></p><button data-logout>Sign out</button></div>
+<h2>Students</h2>
+<form data-api="/api/login">
+<label for="code">Your login code</label><input id="code" name="code" autocomplete="off" autocapitalize="characters" required>
+<button class="go">Sign in with code</button>
+</form>
+<h2>Parents, and students 18 or over</h2>
+<form data-api="/api/login">
+<label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required>
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+<button class="go">Sign in</button>
+</form>
+<p><a class="tap" href="reset.html">Forgot your password?</a></p>
+<p><a class="tap" href="signup.html">Create an account</a></p>
+<p id="note" role="status"></p>
+</main><script src="server.js"></script><script src="account.js"></script></body></html>

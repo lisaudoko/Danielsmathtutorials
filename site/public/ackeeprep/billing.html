@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plans and receipts · Ackee Prep</title><link rel="stylesheet" href="account.css"></head><body><main>
+<a class="tap" href="./">← Ackee Prep</a>
+<h1>Plans and receipts</h1>
+<p id="note" role="status"></p>
+<div id="signin" hidden><p>Only a parent or guardian, or a student aged 18 or over, can buy. Sign in with your email to go on.</p><a class="tap" href="signin.html">Sign in</a></div>
+<div id="shop" hidden>
+<label for="who">Buy for</label><select id="who"></select>
+<div id="products"></div>
+<p class="mut">You pay on Stripe’s secure page. We never see your card number.</p>
+<h2>Premium</h2><div id="plans"></div>
+<h2>Receipts</h2><div id="receipts"></div>
+</div>
+</main><script src="server.js"></script><script src="billing.js"></script></body></html>

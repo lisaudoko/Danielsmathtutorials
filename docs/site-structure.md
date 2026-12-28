@@ -11,6 +11,7 @@
 /resources/addition-worksheet/  One resource
 /book/                        How tutoring works, then calendar and payment
 /pricing/                     Free and paid plans
+/ackeeprep/                   The Ackee Prep website (plain files in site/public/ackeeprep/)
 /about/                       The tutor, and reviews when there are real ones
 /contact/                     Email and phone (not built yet)
 /signup/                      Create an account and choose a plan
@@ -39,6 +40,7 @@ Help a parent book, and help a student start learning.
 3. One real practice question that works on the page
 4. How tutoring works, in three steps
 5. A real review, if there is one
+6. A short mention of Ackee Prep with a link to it. It is not in the menu or footer. It stays hidden on the live site until `online` is set in `site/src/data/ackeePrep.ts`. The Ackee Prep website gets its accounts and progress from the Ackee Prep server, shared with the phone app.
 
 ### Lessons
 - **Index:** all grades with a full set of lessons or at least one finished lesson.

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My students · Ackee Prep</title><link rel="stylesheet" href="account.css"></head><body><main>
+<a class="tap" href="./">← Ackee Prep</a>
+<h1>My students</h1>
+<div id="newcode" class="box" hidden><p></p><div class="code"></div><p class="mut">Write this down now. It is shown only once.</p></div>
+<div id="list"></div>
+<p class="mut">The AI assistant is a computer program that answers study questions. It is off until you switch it on for a child aged 13 or over. Messages are sent to Anthropic to write the answer. Ackee Prep does not store the conversation.</p>
+<h2>Add a student</h2>
+<form id="add">
+<label for="firstName">First name only</label><input id="firstName" name="firstName" maxlength="30" autocomplete="off" required>
+<label class="ck"><input type="checkbox" name="agree" required> I am this child&#39;s parent or guardian. I agree to Ackee Prep saving their first name and study progress</label>
+<button class="go">Add student</button>
+</form>
+<p><a class="tap" href="live.html">Live sessions</a></p>
+<p><a class="tap" href="billing.html">Plans, receipts and cancelling</a></p>
+<p><a class="tap" href="delete.html">Delete my account</a></p>
+<p><button data-logout>Sign out</button></p>
+<p id="note" role="status"></p>
+</main><script src="server.js"></script><script src="account.js"></script></body></html>
