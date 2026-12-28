@@ -76,6 +76,9 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 
 - [ ] Owner chooses tiers, prices, and a video host
 - [ ] Stripe Checkout, customer portal, and the function that records plans
-- [ ] Paid plans have no shard limit, checked by the database
-- [ ] Premium lesson page with a protected video
+- [x] Plans stored in the database, set by hand until Stripe is connected
+- [x] Paid plans have no shard limit, checked by the database
+- [ ] Owner runs `1-setup.sql` again, then Pro is checked with a real login
+- [x] Lesson videos with signed Bunny links, starting with Calculus 1 Unit 1
+- [ ] Owner runs the setup and videos files and saves the Bunny key, then a video is checked with a real login
 - [ ] Every test listed under subscriptions in `features.md`

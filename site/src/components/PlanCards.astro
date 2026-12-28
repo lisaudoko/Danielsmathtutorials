@@ -31,8 +31,7 @@ import { plans, usd, yearlySaving } from '../data/plans';
           </div>
         )}
         <a class:list={['button', { quiet: plan.id !== 'pro' }]} href={`/signup/?plan=${plan.id}`} data-plan={plan.id} data-logged-out>{plan.action}</a>
-        {/* Until Stripe is connected, every member is on Free and cannot change plan. */}
-        <p class="member" data-logged-in>{plan.price ? 'Not open for upgrades yet' : 'Your current plan'}</p>
+        <p class="member" data-logged-in data-member={plan.id}>&nbsp;</p>
         <ul>
           {plan.features.map((feature) => (
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4.5 4.5L19 7.5" /></svg><span>{feature}</span></li>
@@ -45,6 +44,9 @@ import { plans, usd, yearlySaving } from '../data/plans';
 </div>
 
 <script>
+  import { plans } from '../data/plans';
+  import { getPlan } from '../lib/plan';
+
   const picker = document.querySelector<HTMLElement>('.plan-picker')!;
   const fieldset = picker.querySelector('fieldset')!;
 
@@ -59,6 +61,15 @@ import { plans, usd, yearlySaving } from '../data/plans';
   fieldset.hidden = false;
   fieldset.addEventListener('change', update);
   update();
+
+  // Until Stripe is connected, members cannot change plan here.
+  getPlan().then((current) => {
+    const mine = plans.findIndex((plan) => plan.id === current);
+    plans.forEach((plan, i) => {
+      picker.querySelector(`[data-member="${plan.id}"]`)!.textContent =
+        i === mine ? 'Your current plan' : i < mine ? 'Included in your plan' : 'Not open for upgrades yet';
+    });
+  });
 </script>
 
 <style>

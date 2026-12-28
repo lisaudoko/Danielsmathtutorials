@@ -21,6 +21,7 @@
 </dialog>
 
 <script>
+  import { getPlan } from '../lib/plan';
   import { mostShards, shardsPerHour } from '../lib/shards';
   import { supabase } from '../lib/supabase';
 
@@ -41,6 +42,15 @@
     { page: '/account/', show: '#students', title: 'Manage your account', text: 'Check your details or change your grade. A new grade stays for 30 days. You can also take this tour again.' },
     { page: '/learn/', show: '#next, #courses, #status', title: 'You are ready to start', text: 'All reading lessons are free. If you want more later, Pro adds video lessons and quizzes with no shard limit, and Premium adds help from a tutor.' },
   ];
+
+  // Paid plans have no shards and need no mention of plans.
+  let paid = false;
+  const ready = getPlan().then((plan) => {
+    if (plan === 'free') return;
+    paid = true;
+    stops.splice(stops.findIndex((stop) => stop.show === '[data-shards]'), 1);
+    stops.at(-1)!.text = 'Open your next lesson, or choose any other from Courses.';
+  });
 
   const key = 'dmt-tour';
   const tour = document.querySelector<HTMLDialogElement>('#tour')!;
@@ -93,7 +103,7 @@
     $('[data-skip]').hidden = last;
     $('[data-back]').hidden = at === 0;
     $('[data-next]').textContent = at === 0 ? 'Start the tour' : last ? 'Start learning' : 'Next';
-    $('[data-plans]').hidden = !last;
+    $('[data-plans]').hidden = !last || paid;
     if (!tour.open) tour.showModal();
     lit = undefined;
     sizes.disconnect();
@@ -120,9 +130,10 @@
   tour.addEventListener('close', end);
   addEventListener('resize', place);
   addEventListener('scroll', place, { passive: true });
-  document.addEventListener('click', (event) => { if ((event.target as Element).closest('[data-tour]')) go(0); });
+  document.addEventListener('click', (event) => { if ((event.target as Element).closest('[data-tour]')) ready.then(() => go(0)); });
 
   async function begin() {
+    await ready;
     const saved = sessionStorage.getItem(key);
     if (saved !== null) {
       // The Back button may have led to an earlier stop's page.

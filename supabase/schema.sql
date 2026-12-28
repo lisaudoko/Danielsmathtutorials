@@ -176,7 +176,145 @@ create policy "People see their own students' progress"
   on public.progress for select to authenticated
   using (exists (select 1 from public.students s where s.id = student_id and s.account_id = (select auth.uid())));
 
--- Shards limit quizzes on the Free plan. A student holds up to 10, loses 1 for
+-- Paid plans: one row for each account on Pro or Premium. No row means Free. An
+-- empty end date means the plan does not end. The website can only read it.
+create table if not exists public.subscriptions (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  plan text not null check (plan in ('pro', 'premium')),
+  ends_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table public.subscriptions enable row level security;
+revoke all on public.subscriptions from anon, authenticated;
+
+create or replace function public.my_plan()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select plan from public.subscriptions where user_id = (select auth.uid()) and (ends_at is null or ends_at > now())),
+    'free'
+  );
+$$;
+
+-- For the owner, in the SQL editor only. The website cannot run it. For example:
+-- select public.set_plan('person@example.com', 'pro');
+create or replace function public.set_plan(p_email text, p_plan text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  member uuid;
+begin
+  if p_plan is null or p_plan not in ('free', 'pro', 'premium') then
+    raise exception 'The plan must be free, pro or premium.';
+  end if;
+  select id into member from auth.users where lower(email) = lower(trim(p_email));
+  if member is null then
+    raise exception 'No account uses the email %. Check the spelling, or sign up with it first.', p_email;
+  end if;
+  if p_plan = 'free' then
+    delete from public.subscriptions where user_id = member;
+  else
+    insert into public.subscriptions (user_id, plan) values (member, p_plan)
+    on conflict (user_id) do update set plan = excluded.plan, ends_at = null, updated_at = now();
+  end if;
+  return trim(p_email) || ' is now on ' || p_plan;
+end;
+$$;
+revoke all on function public.my_plan(), public.set_plan(text, text) from public, anon, authenticated;
+grant execute on function public.my_plan() to authenticated;
+
+-- Lesson videos are on Bunny Stream. The website cannot read this table. The
+-- functions below say whether a lesson has a video, and give people on a paid
+-- plan a link that expires.
+create table if not exists public.videos (
+  grade text not null,
+  lesson text not null,
+  library bigint not null,
+  video uuid not null,
+  primary key (grade, lesson),
+  foreign key (grade, lesson) references public.lessons (grade, id)
+);
+alter table public.videos enable row level security;
+revoke all on public.videos from anon, authenticated;
+
+create or replace function public.has_video(p_grade text, p_lesson text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.videos where grade = p_grade and lesson = p_lesson);
+$$;
+
+-- Bunny checks the token: the key, the video and the end time, hashed together.
+-- The link opens the player for 4 hours, long enough to pause and come back.
+create or replace function public.watch_video(p_grade text, p_lesson text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  wanted public.videos;
+  key text;
+  ends bigint := floor(extract(epoch from now()))::bigint + 4 * 3600;
+begin
+  if not public.account_is_open() then
+    raise exception 'account_closed';
+  end if;
+  if public.my_plan() = 'free' then
+    raise exception 'needs_plan';
+  end if;
+  select * into wanted from public.videos where grade = p_grade and lesson = p_lesson;
+  if not found then
+    raise exception 'no_video';
+  end if;
+  select decrypted_secret into key from vault.decrypted_secrets where name = 'bunny_token_key';
+  if key is null then
+    raise exception 'video_key_missing';
+  end if;
+  return format(
+    'https://player.mediadelivery.net/embed/%s/%s?token=%s&expires=%s&autoplay=true',
+    wanted.library, wanted.video, encode(sha256(convert_to(key || wanted.video || ends, 'UTF8')), 'hex'), ends
+  );
+end;
+$$;
+
+-- For the owner, in the SQL editor only. Keeps Bunny's token authentication key
+-- encrypted in Supabase. Running it again replaces the key.
+create or replace function public.set_video_key(p_key text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  saved uuid;
+begin
+  if coalesce(trim(p_key), '') = '' then
+    raise exception 'The key is empty.';
+  end if;
+  select id into saved from vault.secrets where name = 'bunny_token_key';
+  if saved is null then
+    perform vault.create_secret(trim(p_key), 'bunny_token_key');
+  else
+    perform vault.update_secret(saved, trim(p_key));
+  end if;
+  return 'The video key is saved';
+end;
+$$;
+revoke all on function public.has_video(text, text), public.watch_video(text, text), public.set_video_key(text) from public, anon, authenticated;
+grant execute on function public.has_video(text, text), public.watch_video(text, text) to authenticated;
+
+-- Shards limit quizzes on the Free plan only. A student holds up to 10, loses 1 for
 -- each question missed, and gets 3 back every hour. A unit with every quiz perfect
 -- earns 1, once. Only the functions below can read or change these three tables.
 create table if not exists public.shards (
@@ -252,7 +390,8 @@ begin
 end;
 $$;
 
--- What the website shows: the amount, and the seconds until more arrive.
+-- What the website shows: the amount, the seconds until more arrive, and whether
+-- the person's plan has no limit.
 create or replace function public.shard_report(mine public.shards)
 returns jsonb
 language sql
@@ -261,7 +400,8 @@ set search_path = ''
 as $$
   select jsonb_build_object(
     'amount', mine.amount,
-    'next_in', case when mine.amount < 10 then ceil(extract(epoch from mine.counted_from + interval '1 hour' - now())) end
+    'next_in', case when mine.amount < 10 then ceil(extract(epoch from mine.counted_from + interval '1 hour' - now())) end,
+    'unlimited', public.my_plan() <> 'free'
   );
 $$;
 
@@ -277,6 +417,7 @@ $$;
 -- Marks one quiz answer. The first miss on a question costs a shard and allows a
 -- second try, which costs nothing. After that the question is done, and answering
 -- it again starts it over. With no shards left, no new question can be answered.
+-- Paid plans never use shards.
 create or replace function public.answer_question(p_grade text, p_lesson text, p_question int, p_choice int)
 returns jsonb
 language plpgsql
@@ -286,6 +427,7 @@ as $$
 declare
   learner uuid := public.my_learner();
   mine public.shards := public.count_shards(learner);
+  paid boolean := public.my_plan() <> 'free';
   correct int;
   second_try boolean;
   is_right boolean;
@@ -299,11 +441,11 @@ begin
     select 1 from public.quiz_answers a
     where a.student_id = learner and a.grade = p_grade and a.lesson = p_lesson and a.question = p_question and not a.done
   );
-  if mine.amount = 0 and not second_try then
+  if mine.amount = 0 and not second_try and not paid then
     return jsonb_build_object('out', true, 'shards', public.shard_report(mine));
   end if;
   is_right := p_choice = correct;
-  if not is_right and not second_try then
+  if not is_right and not second_try and not paid then
     update public.shards
     -- The hour starts when a full set is first broken into.
     set amount = mine.amount - 1, counted_from = case when mine.amount = 10 then now() else mine.counted_from end

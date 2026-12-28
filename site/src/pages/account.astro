@@ -8,6 +8,7 @@ import { grades } from '../data/grades';
     <p id="status" role="status">Loading your account...</p>
     <div id="account" hidden>
       <p class="email"></p>
+      <p class="plan"></p>
       <div id="students"></div>
       <div class="actions">
         <a class="button" href="/learn/">Go to my learning</a>
@@ -57,7 +58,9 @@ import { grades } from '../data/grades';
 
 <script>
   import { grades } from '../data/grades';
+  import { plans } from '../data/plans';
   import { closeAccount, closedUntil, inWords, leaveIfClosed } from '../lib/account';
+  import { getPlan } from '../lib/plan';
   import { supabase } from '../lib/supabase';
 
   const status = document.querySelector<HTMLElement>('#status')!;
@@ -105,6 +108,7 @@ import { grades } from '../data/grades';
     }
     await leaveIfClosed();
     account.querySelector('.email')!.textContent = `Logged in as ${session.user.email}`;
+    getPlan().then((id) => { account.querySelector('.plan')!.textContent = `Your plan: ${plans.find((plan) => plan.id === id)!.name}`; });
     account.hidden = false;
 
     const { data, error } = await supabase.from('students').select().order('created_at');
@@ -202,6 +206,7 @@ import { grades } from '../data/grades';
 <style>
   .narrow { max-width: 54rem; }
   #status, .email { margin-top: 0.75rem; color: var(--ink-soft); font-size: 1.125rem; }
+  .plan { min-height: 1.6em; margin-top: 0.25rem; font-size: 1.125rem; font-weight: 600; }
   #students { display: grid; gap: 1.25rem; margin-top: 2rem; }
   #students :global(section) { padding: clamp(1.4rem, 3.5vw, 2.25rem); border-radius: 1.5rem; background: var(--tint); }
   #students :global(h2) { font-size: 1.5rem; }

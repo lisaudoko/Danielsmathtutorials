@@ -3,7 +3,7 @@
 //
 // The owner decided that Free includes every reading lesson and its quiz, and
 // that videos and tutoring features are paid. Free quizzes use shards, and paid
-// plans have no shard limit. PLACEHOLDERS: everything else.
+// plans have no shard limit. The owner chose the prices. PLACEHOLDERS: the other features.
 export type PlanId = 'free' | 'pro' | 'premium';
 
 export interface Plan {
@@ -29,7 +29,7 @@ export const plans: Plan[] = [
     id: 'pro',
     name: 'Pro',
     summary: 'Video lessons and extra practice to learn on your own.',
-    price: { monthly: 999, yearly: 9999 },
+    price: { monthly: 1299, yearly: 12099 },
     action: 'Choose Pro',
     features: ['Everything in Free', 'Quizzes with no shard limit', 'All video lessons', 'Extra practice sets with worked solutions', 'Every worksheet and answer key', 'Progress reports'],
   },
@@ -37,18 +37,11 @@ export const plans: Plan[] = [
     id: 'premium',
     name: 'Premium',
     summary: 'Everything in Pro, plus help from a tutor.',
-    price: { monthly: 1299, yearly: 12099 },
+    price: { monthly: 1999, yearly: 19999 },
     action: 'Choose Premium',
     features: ['Everything in Pro', 'Monthly live group Q&A', 'Send in questions for a tutor to answer', 'Test prep study plans', 'Member prices on one-on-one tutoring'],
   },
 ];
-
-/**
- * The plan of the person using the site. Everyone is on Free until Stripe is
- * connected. Then read it from the subscriptions table. This only picks which
- * buttons to show. The database must check the plan before sending paid content.
- */
-export const currentPlan = (): PlanId => 'free';
 
 export const usd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 

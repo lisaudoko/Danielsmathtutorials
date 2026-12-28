@@ -13,7 +13,8 @@
 </dialog>
 
 <script>
-  import { currentPlan, type PlanId } from '../data/plans';
+  import type { PlanId } from '../data/plans';
+  import { getPlan } from '../lib/plan';
 
   const offers: Record<string, { plans: PlanId[]; title: string; text: string }> = {
     video: {
@@ -28,12 +29,18 @@
     },
   };
   const dialog = document.querySelector<HTMLDialogElement>('#upgrade')!;
+  let current: PlanId = 'free';
+  getPlan().then((plan) => {
+    current = plan;
+    // global.css hides [data-free-only] on paid plans.
+    document.documentElement.dataset.plan = plan;
+  });
 
   // Listens on the whole page because lessons add their buttons later.
   document.addEventListener('click', (event) => {
     const link = (event.target as Element).closest<HTMLElement>('[data-upgrade]');
     const offer = link && offers[link.dataset.upgrade!];
-    if (!offer || offer.plans.includes(currentPlan())) return;
+    if (!offer || offer.plans.includes(current)) return;
     event.preventDefault();
     dialog.querySelector('h2')!.textContent = offer.title;
     dialog.querySelector('p')!.textContent = offer.text;

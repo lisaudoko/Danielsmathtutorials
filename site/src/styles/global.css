@@ -29,6 +29,8 @@ img { display: block; max-width: 100%; height: auto; }
 
 /* Mark anything only for visitors with data-logged-out, or only for members with data-logged-in. */
 .logged-in [data-logged-out], html:not(.logged-in) [data-logged-in] { display: none !important; }
+/* Invitations to upgrade, for people who already have a paid plan. */
+:root:is([data-plan='pro'], [data-plan='premium']) [data-free-only] { display: none !important; }
 
 /* Pages with the side menu. Visitors see the normal header instead. */
 .frame { flex: 1; display: flex; flex-direction: column; }
