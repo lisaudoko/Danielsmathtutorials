@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import TutoringSteps from '../components/TutoringSteps.astro';
 import { auth } from '../data/auth';
 import { paymentsReady } from '../data/billing';
 import { business } from '../data/business';
@@ -7,11 +8,6 @@ import { grades } from '../data/grades';
 import { tutoring, tutoringPrice, usd } from '../data/plans';
 
 const topics = ['Addition and subtraction', 'Multiplication and division', 'Fractions and decimals', 'Geometry', 'Algebra', 'Word problems', 'Pre-Algebra', 'Pre-Calculus', 'Trigonometry', 'Something else'];
-const steps = [
-  { title: 'Tell us what you need', text: 'Share the grade, the topic and anything that has been difficult.' },
-  { title: 'Choose a time', text: 'Pick an open time on the calendar.' },
-  { title: 'Pay', text: 'Your booking is confirmed once you have paid.' },
-];
 ---
 <BaseLayout menu="tutoring"
   title="Book Tutoring | Daniel's Math Tutorials"
@@ -79,7 +75,7 @@ const steps = [
       </div>
       <section>
         <h2>What to expect</h2>
-        <ol>{steps.map((step) => <li><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>
+        <TutoringSteps />
         <p class="other">Trouble booking? Email <a href={`mailto:${business.email}`}>{business.email}</a>.</p>
       </section>
     </div>
@@ -255,9 +251,5 @@ const steps = [
   .status:not(:empty) { margin-top: 1rem; font-weight: 600; }
   .error:not(:empty) { margin-top: 1rem; color: var(--retry); font-weight: 600; }
   .other { margin-top: 2rem; overflow-wrap: anywhere; }
-  ol { display: grid; gap: 1.5rem; margin: 1.5rem 0 0; padding: 0; list-style: none; counter-reset: step; }
-  li { display: grid; grid-template-columns: 2.5rem 1fr; gap: 0 1rem; counter-increment: step; }
-  li::before { content: counter(step); display: grid; place-items: center; grid-row: span 2; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; }
-  li p { color: var(--ink-soft); }
   @media (min-width: 60rem) { .columns { grid-template-columns: 1.7fr 1fr; } }
 </style>

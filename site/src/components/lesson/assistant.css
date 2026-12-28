@@ -1,0 +1,39 @@
+/* The calculator sits bottom right, so this sits bottom left. */
+.assistant-open, .assistant { position: fixed; left: 1.25rem; bottom: 1.25rem; z-index: 6; }
+
+/* The words sit above the round button, so they never reach the calculator. */
+.assistant-open { display: grid; justify-items: start; gap: 0.6rem; padding: 0; border: 0; border-radius: 1rem; background: none; font: inherit; cursor: pointer; }
+.assistant-open .hello { display: grid; padding: 0.5rem 0.9rem; border: 1px solid var(--accent); border-radius: 1rem 1rem 1rem 0.25rem; background: var(--paper); color: var(--ink); box-shadow: 0 4px 16px rgb(5 48 74 / 0.18); font-size: 0.875rem; line-height: 1.3; text-align: left; }
+.assistant-open .hello strong { color: var(--accent); font-size: 1rem; }
+.assistant-open .round { display: grid; place-items: center; width: 3.75rem; height: 3.75rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 20px rgb(5 48 74 / 0.3); }
+.assistant-open:hover .round { background: var(--accent-dark); }
+.assistant-open svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.assistant {
+  display: flex;
+  flex-direction: column;
+  width: min(24rem, calc(100vw - 1.5rem));
+  height: min(34rem, calc(100dvh - 2rem));
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: 0 12px 40px rgb(5 48 74 / 0.3);
+  overflow: hidden;
+  font-size: 1rem;
+}
+.assistant header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.4rem 0.4rem 1rem; background: var(--night); color: #fff; }
+.assistant h2 { font-size: 1.0625rem; }
+.assistant header button { width: 2.75rem; height: 2.75rem; border: 0; background: none; color: inherit; font-size: 1.7rem; line-height: 1; cursor: pointer; }
+.assistant header button:focus-visible { outline-color: #fff; }
+.assistant .talk { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 1rem 1rem; }
+.assistant .greeting { padding: 0.7rem 0.9rem; border-radius: 1rem; background: var(--tint); }
+.assistant .note { margin-top: 0.5rem; color: var(--ink-soft); font-size: 0.8125rem; text-align: center; }
+.assistant .said { margin-top: 0.75rem; padding: 0.7rem 0.9rem; border-radius: 1rem; background: var(--tint); overflow-wrap: anywhere; }
+.assistant .said.mine { background: var(--wash); }
+.assistant .said p { margin-top: 0.2rem; white-space: pre-line; }
+.assistant sup, .assistant sub { font-size: 0.72em; line-height: 0; }
+.assistant form { padding: 0.75rem 1rem; border-top: 1px solid var(--rule); }
+.assistant textarea { display: block; box-sizing: border-box; width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--control-border); border-radius: var(--radius-small); background: var(--paper); color: var(--ink); font: inherit; resize: none; }
+.assistant form div { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.5rem; color: var(--ink-soft); font-size: 0.875rem; }
+.assistant button:disabled { opacity: 0.55; cursor: default; }
+.assistant .problem:not(:empty) { margin-bottom: 0.5rem; color: var(--retry); font-weight: 600; font-size: 0.9375rem; }

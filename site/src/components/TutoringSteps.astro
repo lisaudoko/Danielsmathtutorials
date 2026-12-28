@@ -1,0 +1,21 @@
+---
+// How booking works, shown on Home and on the booking page so they always match.
+interface Props {
+  /** Side by side on wide screens. */
+  across?: boolean;
+}
+const steps = [
+  { title: 'Tell us what you need', text: 'Share the grade, the topic and anything that has been difficult.' },
+  { title: 'Choose a time', text: 'Pick an open time on the calendar.' },
+  { title: 'Pay', text: 'Your booking is confirmed once you have paid.' },
+];
+---
+<ol class:list={{ across: Astro.props.across }}>{steps.map((step) => <li><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>
+
+<style>
+  ol { display: grid; gap: 1.5rem; margin: 1.5rem 0 0; padding: 0; list-style: none; counter-reset: step; }
+  li { display: grid; grid-template-columns: 2.5rem 1fr; align-content: start; gap: 0 1rem; counter-increment: step; }
+  li::before { content: counter(step); display: grid; place-items: center; grid-row: span 2; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  li p { color: var(--ink-soft); }
+  @media (min-width: 58rem) { .across { grid-template-columns: repeat(3, 1fr); gap: 2.5rem; } }
+</style>

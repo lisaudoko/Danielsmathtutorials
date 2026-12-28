@@ -4,10 +4,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import CourseCards from '../components/CourseCards.astro';
 import Values from '../components/Values.astro';
 import PlanCards from '../components/PlanCards.astro';
+import TutoringSteps from '../components/TutoringSteps.astro';
 import Waves from '../components/Waves.astro';
 import students from '../assets/students.jpg';
 import { business } from '../data/business';
 import { stages } from '../data/grades';
+import { tutoring, tutoringPrice, usd } from '../data/plans';
 ---
 <BaseLayout
   title={`${business.name} | Kindergarten to College`}
@@ -49,6 +51,13 @@ import { stages } from '../data/grades';
         </div>
       ))}
     </div>
+  </section>
+
+  <section class="band wrap how" aria-labelledby="how-title">
+    <h2 id="how-title">How tutoring works</h2>
+    <p>One-on-one and online. {usd(tutoringPrice('free'))} for {tutoring.minutes} minutes, with member discounts on Pro and Premium.</p>
+    <TutoringSteps across />
+    <a class="button" href="/book/">Book a session</a>
   </section>
 
   <div class="band wrap values"><Values title="Why learn math with Daniel?" /></div>
@@ -111,6 +120,9 @@ import { stages } from '../data/grades';
   :is(.depth-2, .depth-3) a:hover { background: var(--aqua); color: var(--night); }
   :is(.depth-2, .depth-3) a:focus-visible { outline-color: #fff; }
 
+  .how { padding-top: 0; }
+  .how > p { margin-top: 0.75rem; color: var(--ink-soft); }
+  .how .button { margin-top: 2rem; }
   .values { padding-top: 0; }
   .band.tint { padding-top: 1.5rem; }
   .plans { display: grid; gap: 2rem 4rem; }

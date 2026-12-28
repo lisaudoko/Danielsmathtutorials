@@ -131,11 +131,11 @@ The sign-up form is `SignupForm.astro`, and its choices are in `site/src/data/pr
 - A failed renewal keeps the plan for 14 days. Closing an account first stops the plan from renewing.
 - **Going live:** Stripe's live mode has its own price IDs, publishable key, secret key and webhook secret. Remove test rows from `subscriptions` and `stripe_customers` first.
 
-**Lesson assistant (Premium only).** An AI that answers questions under each lesson. The owner decided on December 28, 2026: students type questions that are not saved, Claude Sonnet 5.6 answers, and each person gets 20 questions a day.
+**Lesson assistant (Premium only), named Danny.** An AI that answers questions in a box floating in the bottom-left corner of each lesson (the calculator has the bottom right). The owner decided on December 28, 2026: students type questions that are not saved, Claude Sonnet 5.6 answers, and each person gets 20 questions a day.
 - `Assistant.tsx` is the panel and `supabase/functions/assistant/index.ts` is the service. The owner pastes the service into Supabase as an Edge Function named `assistant`, with Verify JWT off, and saves `ANTHROPIC_API_KEY` there. After changing the file, deploy it again.
 - `assistant_take` in `schema.sql` checks the plan and counts the question before Claude is called. A question that gets no answer is given back. A new day starts at midnight US Eastern.
 - Only the count is stored. Never save or log what a student types or what is answered.
-- The service reads the lesson from the database, not from the browser. Its instructions keep it on the lesson's math, stop it giving quiz answers, and tell a child in trouble to find a trusted adult.
+- The service reads the lesson from the database, not from the browser. Its instructions keep it to the lesson's math and questions about this website, refuse personal ones, stop it giving quiz answers, and tell a child in trouble to find a trusted adult.
 - Server-side fallback is on, so another Claude model answers if the safety check wrongly declines a question.
 - Anthropic's rules for products children use: say it is an AI, add safeguards, follow children's privacy law and say so publicly.
 - **Before real families use it:** the children's privacy review, including how long Anthropic keeps what is sent, and whether there must be a way to report a bad answer.

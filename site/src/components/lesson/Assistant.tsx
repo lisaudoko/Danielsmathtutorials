@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { askAssistant, longestQuestion, questionsLeft, type Message } from '../../lib/assistant';
 import MathText from './MathText';
+import './assistant.css';
 
 interface Props {
   grade: string;
@@ -15,20 +16,41 @@ const problems: Record<string, string> = {
   no_lesson: 'The assistant is not ready for this lesson yet.',
 };
 
-/** Under each lesson for Premium members. What is typed is gone when the page closes. */
+/**
+ * A chat box for Premium members that floats in the bottom corner of a lesson.
+ * The calculator has the other corner. What is typed is gone when the page closes.
+ */
 export default function Assistant({ grade, id }: Props) {
+  const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState('');
   const [left, setLeft] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const log = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
 
   useEffect(() => { questionsLeft().then(setLeft); }, []);
+
+  // The keyboard follows the box when it opens, and returns when it closes.
+  useEffect(() => {
+    if (open) input.current?.focus();
+    else if (wasOpen.current) opener.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
+
+  // Shows a new answer from its first line.
+  useEffect(() => {
+    const newest = log.current?.lastElementChild as HTMLElement | null | undefined;
+    if (messages.length && newest) log.current!.scrollTop = newest.offsetTop - 12;
+  }, [messages, open]);
 
   async function ask(event: { preventDefault: () => void }) {
     event.preventDefault();
     const content = question.trim();
-    if (!content || busy) return;
+    if (!content || busy || left === 0) return;
     const asked: Message[] = [...messages, { role: 'user', content }];
     setBusy(true);
     setProblem('');
@@ -47,39 +69,58 @@ export default function Assistant({ grade, id }: Props) {
     setBusy(false);
   }
 
-  return (
-    <section className="assistant no-print" aria-labelledby="assistant-title">
-      <h2 id="assistant-title">Ask about this lesson</h2>
-      <p className="about">This is an AI, not a person, and it can make mistakes. Check important answers against the lesson.</p>
-      <p className="about">Do not type your name or anything personal. Questions go to Anthropic, the company that makes the AI, to be answered. We do not save them.</p>
+  if (!open) {
+    return (
+      <button className="assistant-open no-print" type="button" ref={opener} onClick={() => setOpen(true)}>
+        <span className="hello"><strong>Ask me!</strong> Your math assistant</span>
+        <span className="round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg></span>
+      </button>
+    );
+  }
 
-      <div role="log" aria-label="Conversation">
+  return (
+    <section
+      className="assistant no-print"
+      role="dialog"
+      aria-labelledby="assistant-title"
+      onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}
+    >
+      <header>
+        <h2 id="assistant-title">Danny (math assistant)</h2>
+        <button type="button" aria-label="Close the assistant" onClick={() => setOpen(false)}>×</button>
+      </header>
+
+      <div className="talk" ref={log} role="log" aria-label="Conversation">
+        <p className="greeting">Hi, I’m Danny. Ask me about this lesson or this website.</p>
         {messages.map((message, i) => (
           <div key={i} className={message.role === 'user' ? 'said mine' : 'said reply'}>
-            <strong>{message.role === 'user' ? 'You' : 'AI assistant'}</strong>
+            <strong>{message.role === 'user' ? 'You' : 'Danny (AI)'}</strong>
             <p><MathText text={message.content} /></p>
           </div>
         ))}
       </div>
 
       <form onSubmit={ask}>
-        <label htmlFor="assistant-question">Your question</label>
+        <p className="problem" role="alert">{problem}</p>
+        <label className="visually-hidden" htmlFor="assistant-question">Your question</label>
         <textarea
           id="assistant-question"
-          rows={3}
+          ref={input}
+          rows={2}
           maxLength={longestQuestion}
+          placeholder="Type your question"
           value={question}
           readOnly={busy}
           onChange={(event) => setQuestion(event.target.value)}
+          // Enter sends, and Shift with Enter starts a new line.
+          onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) ask(event); }}
         />
         <div>
-          <button className="button" type="submit" disabled={busy || left === 0 || !question.trim()}>
-            {busy ? 'Thinking...' : 'Ask'}
-          </button>
-          {left !== null && <span>{left === 1 ? '1 question' : `${left} questions`} left today</span>}
+          <span role="status">{busy ? 'Thinking...' : left !== null && `${left === 1 ? '1 question' : `${left} questions`} left today`}</span>
+          <button className="button" type="submit" disabled={busy || left === 0 || !question.trim()}>Ask</button>
         </div>
+        <p className="note">Danny is an AI. Do not type personal or sensitive information.</p>
       </form>
-      <p className="problem" role="alert">{problem}</p>
     </section>
   );
 }

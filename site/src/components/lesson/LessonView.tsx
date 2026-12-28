@@ -44,7 +44,7 @@ export default function LessonView({ grade, id, next, calculator }: Props) {
         <>
           {state.video && <WatchLesson grade={grade} id={id} />}
           <LessonPages lesson={state.lesson} grade={grade} id={id} next={next} />
-          {state.premium && <Assistant grade={grade} id={id} />}
+          {state.premium && <><div className="assistant-space" /><Assistant grade={grade} id={id} /></>}
           {calculator && <Calculator kind={calculator} />}
         </>
       );
