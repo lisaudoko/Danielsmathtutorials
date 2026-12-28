@@ -104,7 +104,11 @@ function take(db, studentId) {
 function askHandler({ db, claude, model, mail, adminEmail }) {
   async function alert(studentId, kind) {
     try {
-      await db.query('INSERT INTO alerts (student_id, kind) VALUES ($1,$2)', [studentId, kind]);
+      // No more than three in ten minutes for one student, so a repeated message cannot flood the inbox.
+      const added = await db.query(`INSERT INTO alerts (student_id, kind) SELECT $1::int, $2::text WHERE
+        (SELECT count(*) FROM alerts WHERE student_id=$1::int AND handled_at IS NULL AND created_at > now() - interval '10 minutes') < 3
+        RETURNING id`, [studentId, kind]);
+      if (!added.length) return;
       if (adminEmail) await mail({
         to: adminEmail,
         subject: `Ackee Prep safety alert: ${kind}`,

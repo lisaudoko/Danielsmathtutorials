@@ -7,6 +7,7 @@ const { premiumHandler } = require('./premium');
 const { wallet } = require('./wallet');
 const { liveRoutes } = require('./live');
 const { adminRoutes } = require('./admin');
+const { deleteAccount } = require('./account');
 const FREE_QUESTIONS = require('../config/pricing.json').free.aiQuestions;
 const { hashPassword, checkPassword, newLoginCode, cleanCode, limiter } = require('./security');
 
@@ -25,7 +26,10 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   const fail = (res, status, error) => res.status(status).json({ error });
 
   app.use((req, res, next) => {
-    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+        "font-src https://fonts.gstatic.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" });
+    if (production) res.set('Strict-Transport-Security', 'max-age=31536000');
     next();
   });
   app.post('/api/stripe/webhook', express.raw({ type: '*/*', limit: '1mb' }),
@@ -82,7 +86,10 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   const parent = need(w => w.role === 'parent');
   const student = need(w => w.student_id);
 
-  const limits = { signup: limiter(5 * limitScale, 36e5), login: limiter(20 * limitScale, 9e5), email: limiter(8 * limitScale, 9e5) };
+  const limits = { signup: limiter(5 * limitScale, 36e5), login: limiter(20 * limitScale, 9e5), email: limiter(8 * limitScale, 9e5),
+    account: limiter(100 * limitScale, 864e5), signupTo: limiter(3 * limitScale, 36e5) };
+  const emailHash = email => hmac('deleted:' + email);
+  const freeFor = async (q, email) => (await q.query('SELECT 1 AS x FROM used_free WHERE email_hash=$1', [emailHash(email)])).length ? 0 : FREE_QUESTIONS;
   const slow = res => fail(res, 429, 'Too many tries. Wait a few minutes and try again.');
 
   // ---------- sign-up and sign-in ----------
@@ -101,6 +108,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
     if (agree !== true) return fail(res, 400, 'Tick the box to agree.');
     const name = cleanName(firstName);
     if (role === 'adult_student' && !goodName(name)) return fail(res, 400, 'Enter your first name.');
+    if (!limits.signupTo(email)) return slow(res);
 
     const hash = await hashPassword(password);
     const token = newToken();
@@ -112,7 +120,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
       const [a] = await t.query('INSERT INTO accounts (email, password_hash, role) VALUES ($1,$2,$3) RETURNING id', [email, hash, role]);
       if (role === 'adult_student') {
         const [s] = await t.query('INSERT INTO students (account_id, first_name, ai_allowed) VALUES ($1,$2,true) RETURNING id', [a.id, name]);
-        await t.query('INSERT INTO credits (student_id, free) VALUES ($1,$2)', [s.id, FREE_QUESTIONS]);
+        await t.query('INSERT INTO credits (student_id, free) VALUES ($1,$2)', [s.id, await freeFor(t, email)]);
       }
       await t.query('INSERT INTO email_tokens (token_hash, account_id, expires_at) VALUES ($1,$2,$3)',
         [hmac(token), a.id, new Date(Date.now() + 864e5)]);
@@ -163,7 +171,8 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
       return res.json({ ok: true, role: 'student' });
     }
     const email = cleanEmail(req.body?.email);
-    if (!limits.login(req.ip) || !limits.email(email)) return slow(res);
+    // Counted per address first, so one person guessing does not lock the owner out.
+    if (!limits.login(req.ip) || !limits.email(`${email}|${req.ip}`) || !limits.account(email)) return slow(res);
     const [a] = await db.query('SELECT id, role, password_hash, email_confirmed_at FROM accounts WHERE email=$1', [email]);
     const right = await checkPassword(String(password || ''), a ? a.password_hash : await dummy);
     if (!a || !right) return fail(res, 401, 'The email or password is not right.');
@@ -201,7 +210,8 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
     const s = await db.tx(async t => {
       const [made] = await t.query('INSERT INTO students (account_id, first_name, login_code_hash) VALUES ($1,$2,$3) RETURNING id',
         [req.who.account_id, name, hmac(cleanCode(code))]);
-      await t.query('INSERT INTO credits (student_id, free) VALUES ($1,$2)', [made.id, FREE_QUESTIONS]);
+      const [owner] = await t.query('SELECT email FROM accounts WHERE id=$1', [req.who.account_id]);
+      await t.query('INSERT INTO credits (student_id, free) VALUES ($1,$2)', [made.id, await freeFor(t, owner.email)]);
       return made;
     });
     res.status(201).json({ id: s.id, firstName: name, code });
@@ -232,6 +242,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   // ---------- buying: only a parent, or a student of 18 or over, signed in with email ----------
   const buyer = need(w => w.role === 'parent' || w.role === 'adult_student');
   app.get('/api/plans', billingRoutes.plans);
+  app.post('/api/account/delete', buyer, deleteAccount({ db, stripe, emailHash, clearCookies, limitScale }));
   app.post('/api/checkout', buyer, billingRoutes.checkout({ db, stripe, appUrl }));
   app.get('/api/billing', buyer, billingRoutes.billing({ db }));
   app.post('/api/billing/cancel', buyer, billingRoutes.cancel({ db, stripe }));
@@ -318,10 +329,15 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   });
 
   app.use('/api', (req, res) => fail(res, 404, 'Not found.'));
-  app.use(express.static(path.join(__dirname, '..', 'public')));
+  const PUBLIC = path.join(__dirname, '..', 'public');
+  app.get('/dump.json', (req, res) => res.status(404).sendFile(path.join(PUBLIC, '404.html'))); // written by the content checks
+  app.use(express.static(PUBLIC));
+  app.use((req, res) => res.status(404).sendFile(path.join(PUBLIC, '404.html')));
   app.use((err, req, res, next) => {
     if (err.status && err.status < 500) return fail(res, err.status, 'That request could not be read.');
     console.error(err);
+    if (res.headersSent) return res.end();
+    if (!req.originalUrl.startsWith('/api')) return res.status(500).sendFile(path.join(__dirname, '..', 'public', 'error.html'));
     fail(res, 500, 'Something went wrong. Please try again.');
   });
   return app;

@@ -3,6 +3,7 @@
 const pricing = require('../config/pricing.json');
 const { SUBJ, T } = require('./content');
 const { activePremium } = require('./wallet');
+const { limiter } = require('./security');
 
 const { live, tutorHours, currency } = pricing;
 const RULES = live.cancellation;
@@ -14,6 +15,7 @@ const GIVE_UP_BEFORE = 6 * HOUR;
 const MAX_AHEAD_DAYS = 60;
 const MAX_OPEN_REQUESTS = 3;
 const PACK = 4;
+const REQUESTS_PER_HOUR = 12;
 
 const level = subject => subject.startsWith('c') && !subject.startsWith('cap') ? 'CSEC' : subject === 'alev' ? 'A Level' : 'CAPE';
 const topicsOf = subject => SUBJ[subject].mods.flatMap(m => m[1].map(([id]) => ({ id, name: T[id].name })));
@@ -199,6 +201,7 @@ async function liveTakenBack(t, paymentId) {
 // ---------- routes ----------
 function liveRoutes(app, { db, stripe, mail, appUrl, need, adminEmail }) {
   const msg = messages({ db, mail, appUrl });
+  const requests = limiter(REQUESTS_PER_HOUR, 36e5);
   const fail = (res, status, error) => res.status(status).json({ error });
   const isBuyer = w => w.role === 'parent' || w.role === 'adult_student';
   const family = need(w => w.student_id || isBuyer(w));
@@ -257,6 +260,7 @@ function liveRoutes(app, { db, stripe, mail, appUrl, need, adminEmail }) {
 
   app.post('/api/bookings', family, async (req, res) => {
     const { subject, topic } = req.body || {};
+    if (!requests(`${req.who.account_id || 's' + req.who.student_id}`)) return fail(res, 429, 'That is a lot of requests. Try again in an hour.');
     const students = await mine(req.who);
     const student = req.who.student_id && !req.body?.studentId ? students.find(s => s.id === req.who.student_id)
       : students.find(s => s.id === Number(req.body?.studentId));
@@ -388,8 +392,9 @@ function liveRoutes(app, { db, stripe, mail, appUrl, need, adminEmail }) {
     const chosen = await pick(req.body, b.id);
     if (chosen.error) return fail(res, 409, chosen.error);
     try {
-      await db.query(`UPDATE bookings SET status='paid', tutor_id=$2, starts_at=$3, paid_at=now(), offered_other=false,
-        reminded_day=false, reminded_hour=false, reported_at=NULL WHERE id=$1 AND status='tutor_cancelled'`, [b.id, chosen.tutor.id, chosen.start]);
+      const moved = await db.query(`UPDATE bookings SET status='paid', tutor_id=$2, starts_at=$3, paid_at=now(), offered_other=false,
+        reminded_day=false, reminded_hour=false, reported_at=NULL WHERE id=$1 AND status='tutor_cancelled' RETURNING id`, [b.id, chosen.tutor.id, chosen.start]);
+      if (!moved.length) return fail(res, 409, 'This session just changed. Refresh and try again.');
     } catch (e) {
       if (e.code === '23505') return fail(res, 409, 'That time was just taken. Choose another.');
       throw e;

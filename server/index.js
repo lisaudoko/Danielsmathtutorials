@@ -4,6 +4,7 @@ const { mailer } = require('./mail');
 const { createApp } = require('./app');
 const { sweep } = require('./ask');
 const { sweepLive, seedTutors } = require('./live');
+const { dailyBackup } = require('./backup');
 const Anthropic = require('@anthropic-ai/sdk');
 const Stripe = require('stripe');
 
@@ -39,6 +40,12 @@ const Stripe = require('stripe');
   const live = () => sweepLive({ db, stripe, mail, appUrl }).catch(e => console.error(e.message));
   await live();
   setInterval(live, 3e5).unref();
+  if (env.BACKUP_KEY && env.BACKUP_KEY.length < 20) throw new Error('BACKUP_KEY needs at least 20 characters.');
+  if (env.BACKUP_KEY && env.ADMIN_EMAIL) {
+    const backup = () => dailyBackup({ db, secret: env.BACKUP_KEY, mail, to: env.ADMIN_EMAIL }).catch(e => console.error('BACKUP FAILED:', e.message));
+    backup();
+    setInterval(backup, 36e5).unref();
+  } else if (production) console.warn('No daily backup: set BACKUP_KEY and ADMIN_EMAIL.');
   const app = createApp({
     stripe,
     webhookSecret: env.STRIPE_WEBHOOK_SECRET,

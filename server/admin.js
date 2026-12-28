@@ -37,7 +37,8 @@ function adminRoutes(app, { db, stripe, mail, appUrl, adminEmail, secret, produc
     d.setAuthTag(tag);
     return Buffer.concat([d.update(data), d.final()]).toString();
   };
-  const tries = limiter(8 * limitScale, 9e5), links = limiter(5 * limitScale, 36e5);
+  // Per address first; the wider limit only counts tries that got past it, so one stranger cannot use it up.
+  const tries = limiter(8 * limitScale, 9e5), all = limiter(200 * limitScale, 36e5), links = limiter(5 * limitScale, 36e5);
   const fail = (res, status, error) => res.status(status).json({ error });
   const record = (action, detail) => db.query('INSERT INTO audit (admin, action, detail) VALUES ($1,$2,$3)',
     [admin || null, action, detail ? JSON.stringify(detail).slice(0, 500) : null]);
@@ -114,7 +115,7 @@ function adminRoutes(app, { db, stripe, mail, appUrl, adminEmail, secret, produc
 
   router.post('/login', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
-    if (!tries(req.ip) || !tries('admin')) return fail(res, 429, 'Too many tries. Wait 15 minutes.');
+    if (!tries(req.ip) || !all('admin')) return fail(res, 429, 'Too many tries. Wait 15 minutes.');
     const [row] = await db.query('SELECT * FROM admins WHERE email=$1 AND confirmed', [admin]);
     const right = row && email === admin && await checkPassword(String(req.body?.password || ''), row.password_hash)
       && await goodCode(row, req.body?.code);
@@ -207,7 +208,7 @@ function adminRoutes(app, { db, stripe, mail, appUrl, adminEmail, secret, produc
     if (!b || done || ['refunded', 'disputed'].includes(b.pay)) return fail(res, 409, 'There is nothing to refund.');
     if (!await endAndRefund(db, id, ['paid', 'confirmed', 'tutor_cancelled'], 'cancelled'))
       // A session that is over keeps its record, so tutor pay is not changed.
-      await db.query('INSERT INTO refunds (payment_id, booking_id, amount) VALUES ($1,$2,$3)', [b.payment_id, id, b.amount]);
+      await db.query('INSERT INTO refunds (payment_id, booking_id, amount) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [b.payment_id, id, b.amount]);
     await sendRefunds(db, stripe);
     res.json({ ok: true });
   });
