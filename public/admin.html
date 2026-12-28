@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · Ackee Prep</title><link rel="stylesheet" href="account.css">
+<style>.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}.tabs button{padding:6px;font-size:14px}.tabs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.li span,.li b,.li pre{overflow-wrap:anywhere}pre{white-space:pre-wrap;font:inherit;margin:0}textarea{font:inherit;width:100%}</style></head><body><main>
+<a class="tap" href="/">← Ackee Prep</a>
+<h1>Admin</h1>
+<p id="note" role="status"></p>
+
+<div id="door" hidden>
+<form id="login"><label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<label for="code">Code from your authenticator app</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+<button class="go">Sign in</button></form>
+<h2>First time, or forgot your password?</h2>
+<form id="link"><label for="lemail">Admin email</label><input id="lemail" type="email" required><button>Email me a link</button></form>
+</div>
+
+<div id="setup" hidden>
+<form id="set"><label for="newpw">Choose a password (14 characters or more)</label><input id="newpw" type="password" autocomplete="new-password" minlength="14" required>
+<div id="oldcode" hidden><label for="scode">Code from your authenticator app</label><input id="scode" inputmode="numeric" maxlength="6"></div>
+<button class="go">Next</button></form>
+<form id="pair" hidden><p>In your authenticator app, add an account and type in this key:</p><div class="box"><div class="code" id="secret"></div></div>
+<p><a class="tap" id="uri">Or open it in an authenticator app on this phone</a></p>
+<label for="pcode">Then enter the 6-digit code it shows</label><input id="pcode" inputmode="numeric" maxlength="6" required><button class="go">Finish</button></form>
+</div>
+
+<div id="page" hidden>
+<p id="summary" class="box"></p>
+<div class="tabs" id="tabs"></div>
+<div id="filter"></div>
+<div id="list"></div>
+<p><button id="out">Sign out</button></p>
+</div>
+</main><script src="admin.js"></script></body></html>

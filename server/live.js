@@ -84,13 +84,19 @@ const owe = (t, paymentId, bookingId, amount) => amount > 0 &&
 async function sendRefunds(db, stripe) {
   if (!stripe) return;
   const due = await db.query(`SELECT r.id, r.amount, p.ref FROM refunds r JOIN payments p ON p.id=r.payment_id
-                               WHERE r.done_at IS NULL AND p.status NOT IN ('refunded','disputed') ORDER BY r.id`);
+                               WHERE r.done_at IS NULL AND r.failed IS NULL AND p.status NOT IN ('refunded','disputed') ORDER BY r.id`);
   for (const r of due) {
     try {
       // The key stops Stripe paying the same refund twice.
-      await stripe.refunds.create({ payment_intent: r.ref, amount: r.amount }, { idempotencyKey: `ackee-refund-${r.id}` });
+      // Monthly Premium is filed under its invoice, so ask Stripe which payment settled it.
+      const intent = r.ref.startsWith('in_')
+        ? (await stripe.invoicePayments.list({ invoice: r.ref, limit: 1 })).data[0].payment.payment_intent : r.ref;
+      await stripe.refunds.create({ payment_intent: intent, amount: r.amount }, { idempotencyKey: `ackee-refund-${r.id}` });
       await db.query('UPDATE refunds SET done_at=now() WHERE id=$1', [r.id]);
-    } catch (e) { console.error(`Refund ${r.id} failed, will try again:`, e.message); }
+    } catch (e) {
+      if (['charge_already_refunded', 'amount_too_large'].includes(e.code)) await db.query('UPDATE refunds SET failed=$2 WHERE id=$1', [r.id, e.code]);
+      console.error(`Refund ${r.id} failed:`, e.message);
+    }
   }
 }
 
@@ -500,4 +506,4 @@ async function seedTutors(db, emails, names = []) {
   }
 }
 
-module.exports = { liveRoutes, livePaid, liveTakenBack, sweepLive, seedTutors, timesOn, level };
+module.exports = { sendRefunds, endAndRefund, messages, liveRoutes, livePaid, liveTakenBack, sweepLive, seedTutors, timesOn, level };

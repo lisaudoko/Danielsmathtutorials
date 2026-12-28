@@ -6,6 +6,7 @@ const billingRoutes = require('./billing');
 const { premiumHandler } = require('./premium');
 const { wallet } = require('./wallet');
 const { liveRoutes } = require('./live');
+const { adminRoutes } = require('./admin');
 const FREE_QUESTIONS = require('../config/pricing.json').free.aiQuestions;
 const { hashPassword, checkPassword, newLoginCode, cleanCode, limiter } = require('./security');
 
@@ -237,6 +238,21 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   app.get('/api/premium.js', premiumHandler({ db, session, file: premiumFile }));
 
   liveRoutes(app, { db, stripe, mail, appUrl, need, adminEmail });
+  adminRoutes(app, { db, stripe, mail, appUrl, adminEmail, secret, production, limitScale });
+
+  // "Report a problem" under a question. Anyone can, so it is limited, and only fixed reasons are taken.
+  const REASONS = { answer: 'The answer looks wrong', unclear: 'The question is unclear', typo: 'Spelling or display problem', other: 'Something else' };
+  const reports = limiter(20 * limitScale, 36e5);
+  app.post('/api/report', async (req, res) => {
+    if (!reports(req.ip)) return slow(res);
+    const { question, why, subject } = req.body || {};
+    if (typeof question !== 'string' || !question.trim() || !Object.hasOwn(REASONS, why)) return fail(res, 400, 'Choose what is wrong.');
+    const w = await session(req);
+    const about = /^[a-z0-9_]{1,12}$/.test(subject) ? ` (${subject})` : '';
+    await db.query('INSERT INTO reports (student_id, question, note) VALUES ($1,$2,$3)',
+      [w?.student_id || null, question.slice(0, 1500), REASONS[why] + about]);
+    res.status(201).json({ ok: true });
+  });
 
   // Tutors set their own password from a link sent to the address the owner listed.
   app.post('/api/tutor/link', async (req, res) => {

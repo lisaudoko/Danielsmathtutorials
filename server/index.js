@@ -17,6 +17,12 @@ const Stripe = require('stripe');
   const db = await connect({ url: env.DATABASE_URL, dir });
   await migrate(db);
   await sweep(db);
+  // Lost the authenticator app? Set this once, restart, ask for a new link, then remove it.
+  if (env.ADMIN_RESET_2FA === 'yes') {
+    await db.query('UPDATE admins SET confirmed=false');
+    await db.query('DELETE FROM admin_sessions');
+    console.log('Admin two-step sign-in was reset. Remove ADMIN_RESET_2FA now.');
+  }
   setInterval(() => sweep(db).catch(e => console.error(e.message)), 6e5).unref();
   const claude = env.ANTHROPIC_API_KEY ? new Anthropic({ timeout: 90000, maxRetries: 1 }) : null;
   if (!claude) console.log('No ANTHROPIC_API_KEY: the AI assistant is off.');
