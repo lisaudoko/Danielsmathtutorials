@@ -2,7 +2,7 @@
 // The rest of this site only mentions it on the home page.
 
 /** Set to true once the Ackee Prep server is online. */
-const online: boolean = false;
+const online: boolean = true;
 
 export const ackeePrep = {
   name: 'Ackee Prep',
