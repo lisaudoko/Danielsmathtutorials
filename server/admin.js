@@ -38,7 +38,7 @@ function adminRoutes(app, { db, stripe, mail, appUrl, adminEmail, secret, produc
     return Buffer.concat([d.update(data), d.final()]).toString();
   };
   // Per address first; the wider limit only counts tries that got past it, so one stranger cannot use it up.
-  const tries = limiter(8 * limitScale, 9e5), all = limiter(200 * limitScale, 36e5), links = limiter(5 * limitScale, 36e5);
+  const tries = limiter(db, 'admin', 8 * limitScale, 9e5), all = limiter(db, 'adminAll', 200 * limitScale, 36e5), links = limiter(db, 'adminLink', 5 * limitScale, 36e5);
   const fail = (res, status, error) => res.status(status).json({ error });
   const record = (action, detail) => db.query('INSERT INTO audit (admin, action, detail) VALUES ($1,$2,$3)',
     [admin || null, action, detail ? JSON.stringify(detail).slice(0, 500) : null]);
@@ -68,7 +68,7 @@ function adminRoutes(app, { db, stripe, mail, appUrl, adminEmail, secret, produc
 
   // ---------- getting in ----------
   router.post('/link', async (req, res) => {
-    if (!links(req.ip)) return fail(res, 429, 'Too many tries. Wait a while.');
+    if (!(await links(req.ip))) return fail(res, 429, 'Too many tries. Wait a while.');
     if (admin && String(req.body?.email || '').trim().toLowerCase() === admin) {
       const token = crypto.randomBytes(32).toString('base64url');
       await db.query('INSERT INTO admin_tokens (token_hash, expires_at) VALUES ($1,$2)', [hmac(token), new Date(Date.now() + 36e5)]);
@@ -81,7 +81,7 @@ function adminRoutes(app, { db, stripe, mail, appUrl, adminEmail, secret, produc
 
   router.post('/setup', async (req, res) => {
     const { token, password, code } = req.body || {};
-    if (!tries(req.ip)) return fail(res, 429, 'Too many tries. Wait a few minutes.');
+    if (!(await tries(req.ip))) return fail(res, 429, 'Too many tries. Wait a few minutes.');
     if (!admin || !await goodLink(token)) return fail(res, 400, 'This link has expired or was already used. Ask for a new one.');
     if (typeof password !== 'string' || password.length < 14 || password.length > 200) return fail(res, 400, 'Use a password of at least 14 characters.');
     const [row] = await db.query('SELECT * FROM admins WHERE email=$1', [admin]);
@@ -102,7 +102,7 @@ function adminRoutes(app, { db, stripe, mail, appUrl, adminEmail, secret, produc
 
   router.post('/setup/confirm', async (req, res) => {
     const { token, code } = req.body || {};
-    if (!tries(req.ip)) return fail(res, 429, 'Too many tries. Wait a few minutes.');
+    if (!(await tries(req.ip))) return fail(res, 429, 'Too many tries. Wait a few minutes.');
     const [row] = await db.query('SELECT * FROM admins WHERE email=$1 AND NOT confirmed', [admin]);
     if (!row || !await goodLink(token)) return fail(res, 400, 'Start again from a new link.');
     if (!await goodCode(row, code)) return fail(res, 401, 'That code is not right. Check the time on your phone.');
@@ -115,7 +115,7 @@ function adminRoutes(app, { db, stripe, mail, appUrl, adminEmail, secret, produc
 
   router.post('/login', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
-    if (!tries(req.ip) || !all('admin')) return fail(res, 429, 'Too many tries. Wait 15 minutes.');
+    if (!(await tries(req.ip)) || !(await all('admin'))) return fail(res, 429, 'Too many tries. Wait 15 minutes.');
     const [row] = await db.query('SELECT * FROM admins WHERE email=$1 AND confirmed', [admin]);
     const right = row && email === admin && await checkPassword(String(req.body?.password || ''), row.password_hash)
       && await goodCode(row, req.body?.code);

@@ -91,6 +91,7 @@ test('an adult student can reset too, and keeps their progress', async () => {
 });
 
 test('reset emails cannot be used to flood an inbox', async () => {
+  await db.query('DELETE FROM rate_limits'); // count from zero, not from the tests above
   const strict = createApp({ db, secret: 'test', appUrl: 'http://app.test', mail: async m => sent.push(m) }).listen(0);
   await new Promise(done => strict.once('listening', done));
   const before = sent.length;

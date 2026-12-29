@@ -43,6 +43,10 @@ async function chores() {
 
 http.createServer((req, res) => {
   req.url = req.url.replace(/^(\/functions\/v1)?\/ackee-prep(?=\/|\?|$)/, '') || '/';
+  // Supabase's gateway says who is calling. Without this, one caller looks like many and slips past the limits.
+  // The website's relay says it again for its own visitors, so this is replaced for them.
+  const caller = req.headers['cf-connecting-ip'];
+  if (caller) Object.defineProperty(req, 'ip', { value: caller, configurable: true });
   if (req.url.startsWith('/api/')) return app(req, res);
   if (req.url === '/cron' && env('ACKEE_CRON_KEY') && req.headers['x-cron-key'] === env('ACKEE_CRON_KEY')) {
     return chores().then(() => res.end('ok'), e => { console.error('CHORES FAILED:', e.message); res.statusCode = 500; res.end(); });

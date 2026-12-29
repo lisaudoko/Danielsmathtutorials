@@ -201,7 +201,7 @@ async function liveTakenBack(t, paymentId) {
 // ---------- routes ----------
 function liveRoutes(app, { db, stripe, mail, appUrl, need, adminEmail }) {
   const msg = messages({ db, mail, appUrl });
-  const requests = limiter(REQUESTS_PER_HOUR, 36e5);
+  const requests = limiter(db, 'live', REQUESTS_PER_HOUR, 36e5);
   const fail = (res, status, error) => res.status(status).json({ error });
   const isBuyer = w => w.role === 'parent' || w.role === 'adult_student';
   const family = need(w => w.student_id || isBuyer(w));
@@ -260,7 +260,7 @@ function liveRoutes(app, { db, stripe, mail, appUrl, need, adminEmail }) {
 
   app.post('/api/bookings', family, async (req, res) => {
     const { subject, topic } = req.body || {};
-    if (!requests(`${req.who.account_id || 's' + req.who.student_id}`)) return fail(res, 429, 'That is a lot of requests. Try again in an hour.');
+    if (!(await requests(`${req.who.account_id || 's' + req.who.student_id}`))) return fail(res, 429, 'That is a lot of requests. Try again in an hour.');
     const students = await mine(req.who);
     const student = req.who.student_id && !req.body?.studentId ? students.find(s => s.id === req.who.student_id)
       : students.find(s => s.id === Number(req.body?.studentId));

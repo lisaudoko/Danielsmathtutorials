@@ -102,9 +102,9 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   const parent = need(w => w.role === 'parent');
   const student = need(w => w.student_id);
 
-  const limits = { signup: limiter(5 * limitScale, 36e5), login: limiter(20 * limitScale, 9e5), email: limiter(8 * limitScale, 9e5),
-    account: limiter(100 * limitScale, 864e5), signupTo: limiter(3 * limitScale, 36e5),
-    reset: limiter(8 * limitScale, 9e5), resetTo: limiter(3 * limitScale, 36e5) };
+  const limits = { signup: limiter(db, 'signup', 5 * limitScale, 36e5), login: limiter(db, 'login', 20 * limitScale, 9e5), email: limiter(db, 'email', 8 * limitScale, 9e5),
+    account: limiter(db, 'account', 100 * limitScale, 864e5), signupTo: limiter(db, 'signupTo', 3 * limitScale, 36e5),
+    reset: limiter(db, 'reset', 8 * limitScale, 9e5), resetTo: limiter(db, 'resetTo', 3 * limitScale, 36e5) };
   const emailHash = email => hmac('deleted:' + email);
   const freeFor = async (q, email) => (await q.query('SELECT 1 AS x FROM used_free WHERE email_hash=$1', [emailHash(email)])).length ? 0 : FREE_QUESTIONS;
   const slow = res => fail(res, 429, 'Too many tries. Wait a few minutes and try again.');
@@ -115,7 +115,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   const goodName = s => /^[\p{L}][\p{L} '-]{0,29}$/u.test(s);
 
   app.post('/api/signup', async (req, res) => {
-    if (!limits.signup(req.ip)) return slow(res);
+    if (!(await limits.signup(req.ip))) return slow(res);
     const { password, role, firstName, over18, agree } = req.body || {};
     const email = cleanEmail(req.body?.email);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return fail(res, 400, 'Enter a real email address.');
@@ -125,7 +125,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
     if (agree !== true) return fail(res, 400, 'Tick the box to agree.');
     const name = cleanName(firstName);
     if (role === 'adult_student' && !goodName(name)) return fail(res, 400, 'Enter your first name.');
-    if (!limits.signupTo(email)) return slow(res);
+    if (!(await limits.signupTo(email))) return slow(res);
 
     const hash = await hashPassword(password);
     const token = newToken();
@@ -158,7 +158,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
 
   // The password is asked for again, so opening the link alone (or an email scanner) does nothing.
   app.post('/api/confirm', async (req, res) => {
-    if (!limits.email(req.ip)) return slow(res);
+    if (!(await limits.email(req.ip))) return slow(res);
     const { token, password } = req.body || {};
     const [a] = await db.query(
       `SELECT a.id, a.role, a.password_hash FROM email_tokens e JOIN accounts a ON a.id = e.account_id
@@ -179,10 +179,10 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
 
   // ---------- a forgotten password ----------
   app.post('/api/password/forgot', async (req, res) => {
-    if (!limits.reset(req.ip)) return slow(res);
+    if (!(await limits.reset(req.ip))) return slow(res);
     const email = cleanEmail(req.body?.email);
     const done = () => res.status(202).json({ ok: true }); // the same answer for any address
-    if (!limits.resetTo(email)) return done();
+    if (!(await limits.resetTo(email))) return done();
     const [a] = await db.query(`SELECT id, email_confirmed_at FROM accounts WHERE email=$1 AND role IN ('parent','adult_student')`, [email]);
     if (!a) return done();
     let text = `You asked to reset your password, but this email was never confirmed. Sign up again:\n${appUrl}/signup.html`;
@@ -198,7 +198,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   });
 
   app.post('/api/password/reset', async (req, res) => {
-    if (!limits.reset(req.ip)) return slow(res);
+    if (!(await limits.reset(req.ip))) return slow(res);
     const { token, password } = req.body || {};
     if (typeof password !== 'string' || password.length < 10 || password.length > 200) return fail(res, 400, 'Use a password of at least 10 characters.');
     const hash = await hashPassword(password);
@@ -221,7 +221,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   app.post('/api/login', async (req, res) => {
     const { code, password } = req.body || {};
     if (code !== undefined) {
-      if (!limits.login(req.ip)) return slow(res);
+      if (!(await limits.login(req.ip))) return slow(res);
       const [s] = await db.query('SELECT id FROM students WHERE login_code_hash=$1', [hmac(cleanCode(code))]);
       if (!s) return fail(res, 401, 'That code is not right. Ask your parent or guardian to check it.');
       await signIn(req, res, { studentId: s.id });
@@ -229,7 +229,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
     }
     const email = cleanEmail(req.body?.email);
     // Counted per address first, so one person guessing does not lock the owner out.
-    if (!limits.login(req.ip) || !limits.email(`${email}|${req.ip}`) || !limits.account(email)) return slow(res);
+    if (!(await limits.login(req.ip)) || !(await limits.email(`${email}|${req.ip}`)) || !(await limits.account(email))) return slow(res);
     const [a] = await db.query('SELECT id, role, password_hash, email_confirmed_at FROM accounts WHERE email=$1', [email]);
     const right = await checkPassword(String(password || ''), a ? a.password_hash : await dummy);
     if (!a || !right) return fail(res, 401, 'The email or password is not right.');
@@ -310,9 +310,9 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
 
   // "Report a problem" under a question. Anyone can, so it is limited, and only fixed reasons are taken.
   const REASONS = { answer: 'The answer looks wrong', unclear: 'The question is unclear', typo: 'Spelling or display problem', other: 'Something else' };
-  const reports = limiter(20 * limitScale, 36e5);
+  const reports = limiter(db, 'report', 20 * limitScale, 36e5);
   app.post('/api/report', async (req, res) => {
-    if (!reports(req.ip)) return slow(res);
+    if (!(await reports(req.ip))) return slow(res);
     const { question, why, subject } = req.body || {};
     if (typeof question !== 'string' || !question.trim() || !Object.hasOwn(REASONS, why)) return fail(res, 400, 'Choose what is wrong.');
     const w = await session(req);
@@ -325,7 +325,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   // Tutors set their own password from a link sent to the address the owner listed.
   app.post('/api/tutor/link', async (req, res) => {
     const email = cleanEmail(req.body?.email);
-    if (!limits.email(req.ip)) return slow(res);
+    if (!(await limits.email(req.ip))) return slow(res);
     const [t] = await db.query('SELECT id FROM tutors WHERE email=$1 AND active', [email]);
     const [old] = await db.query('SELECT id, role, email_confirmed_at FROM accounts WHERE email=$1', [email]);
     if (t && !(old && old.role !== 'tutor' && old.email_confirmed_at)) {
@@ -345,7 +345,7 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   });
 
   app.post('/api/tutor/password', async (req, res) => {
-    if (!limits.email(req.ip)) return slow(res);
+    if (!(await limits.email(req.ip))) return slow(res);
     const { token, password } = req.body || {};
     if (typeof password !== 'string' || password.length < 10 || password.length > 200) return fail(res, 400, 'Use a password of at least 10 characters.');
     const [a] = await db.query(`SELECT a.id, a.role FROM email_tokens e JOIN accounts a ON a.id=e.account_id

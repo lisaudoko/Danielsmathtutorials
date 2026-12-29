@@ -4,10 +4,10 @@
 const crypto = require('crypto');
 const zlib = require('zlib');
 
-// In the order they can be put back. Sign-in sessions and email links are left out on purpose.
+// In the order they can be put back. Sign-in sessions, email links and try counts are left out on purpose.
 const TABLES = ['accounts', 'students', 'subscriptions', 'payments', 'tutors', 'tutor_blocks', 'bookings', 'refunds',
   'progress', 'credits', 'credit_log', 'ai_calls', 'reports', 'alerts', 'audit', 'stripe_events', 'admins', 'used_free'];
-const SKIPPED = ['sessions', 'email_tokens', 'admin_tokens', 'admin_sessions', 'backups', 'schema_migrations'];
+const SKIPPED = ['sessions', 'email_tokens', 'admin_tokens', 'admin_sessions', 'backups', 'rate_limits', 'schema_migrations'];
 
 const keyFrom = (secret, salt) => crypto.scryptSync(secret, salt, 32);
 const versions = async q => (await q.query('SELECT name FROM schema_migrations ORDER BY name')).map(r => r.name);

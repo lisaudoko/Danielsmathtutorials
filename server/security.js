@@ -20,15 +20,19 @@ const newLoginCode = () => {
 };
 const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-// Simple limit per key, kept in memory. Enough for one server.
-function limiter(max, windowMs) {
-  const seen = new Map();
-  return key => {
-    const now = Date.now();
-    if (seen.size > 10000) for (const [k, v] of seen) if (v.until < now) seen.delete(k);
-    let e = seen.get(key);
-    if (!e || e.until < now) seen.set(key, e = { n: 0, until: now + windowMs });
-    return ++e.n <= max;
+// A limit per key, counted in the database. "name" keeps different limits apart.
+// Always await it: it answers true while the caller is still within the limit.
+function limiter(db, name, max, windowMs) {
+  return async key => {
+    const id = crypto.createHash('sha256').update(`${name}:${key}`).digest('hex');
+    if (Math.random() < 0.01) await db.query('DELETE FROM rate_limits WHERE until < now()');
+    const [row] = await db.query(
+      `INSERT INTO rate_limits AS r (key, n, until) VALUES ($1, 1, now() + $2 * interval '1 millisecond')
+       ON CONFLICT (key) DO UPDATE SET
+         n = CASE WHEN r.until < now() THEN 1 ELSE LEAST(r.n + 1, 1000000) END,
+         until = CASE WHEN r.until < now() THEN excluded.until ELSE r.until END
+       RETURNING n`, [id, windowMs]);
+    return row.n <= max;
   };
 }
 

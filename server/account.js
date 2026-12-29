@@ -2,11 +2,11 @@
 const { checkPassword, limiter } = require('./security');
 
 function deleteAccount({ db, stripe, emailHash, clearCookies, limitScale = 1 }) {
-  const tries = limiter(5 * limitScale, 9e5);
+  const tries = limiter(db, 'delete', 5 * limitScale, 9e5);
   return async (req, res) => {
     const fail = (status, error) => res.status(status).json({ error });
     const id = req.who.account_id;
-    if (!tries(String(id))) return fail(429, 'Too many tries. Wait 15 minutes.');
+    if (!(await tries(String(id)))) return fail(429, 'Too many tries. Wait 15 minutes.');
     const [a] = await db.query('SELECT email, password_hash FROM accounts WHERE id=$1', [id]);
     if (req.body?.sure !== true) return fail(400, 'Tick the box to say you understand.');
     if (!await checkPassword(String(req.body?.password || ''), a.password_hash)) return fail(401, 'That password is not right.');

@@ -40,4 +40,12 @@ test('the one-file Supabase build starts and answers under the function name', a
   assert.equal((await fetch(url + '/cron', { headers: { 'x-cron-key': 'tick' } })).status, 200);
   assert.equal((await fetch(url + '/cron')).status, 404);
   assert.equal((await fetch(url + '/index.html')).status, 404);
+
+  const forgot = async ip => (await fetch(url + '/api/password/forgot', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://danielsmathtutorials.com', 'cf-connecting-ip': ip },
+    body: JSON.stringify({ email: 'nobody@example.invalid' }) })).status;
+  const tries = [];
+  for (let i = 0; i < 9; i++) tries.push(await forgot('203.0.113.7'));
+  assert.deepEqual(tries.slice(-2), [202, 429], 'one caller is limited');
+  assert.equal(await forgot('203.0.113.8'), 202, 'another caller is not');
 });
