@@ -57,6 +57,10 @@ function website(out, relayKey) {
   fs.mkdirSync(out, { recursive: true });
   const files = fs.readdirSync(path.join(root, 'public')).filter(f => f !== 'sw.js' && fs.statSync(path.join(root, 'public', f)).isFile());
   for (const f of files) fs.copyFileSync(path.join(root, 'public', f), path.join(out, f));
+  // A way back to the main website, which only this hosted copy has.
+  const page = path.join(out, 'index.html');
+  const back = `<a href="/" style="display:flex;align-items:center;min-height:44px;padding:0 16px;font-weight:600;color:inherit">&larr; Daniel&rsquo;s Math Tutorials</a>`;
+  fs.writeFileSync(page, fs.readFileSync(page, 'utf8').replace('<body>', '<body>' + back));
   fs.writeFileSync(path.join(out, 'config.js'), "window.DT={mode:'live'};\n");
   // The offline copy is replaced whenever any page file changes.
   const version = crypto.createHash('sha256');
