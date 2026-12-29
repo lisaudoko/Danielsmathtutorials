@@ -379,6 +379,11 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
 
   app.use('/api', (req, res) => fail(res, 404, 'Not found.'));
   const PUBLIC = path.join(__dirname, '..', 'public');
+  // When the website is hosted somewhere else (COOKIE_DOMAIN is set), this server shows no pages.
+  // "/" still answers 200, because the host checks it to see that the server is up.
+  if (cookieDomain) app.use((req, res) => req.path === '/'
+    ? res.send(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ackee Prep</title><p><a href="${appUrl}/">Go to Ackee Prep</a></p>`)
+    : res.redirect(302, appUrl + req.originalUrl));
   app.get('/dump.json', (req, res) => res.status(404).sendFile(path.join(PUBLIC, '404.html'))); // written by the content checks
   app.use(express.static(PUBLIC));
   app.use((req, res) => res.status(404).sendFile(path.join(PUBLIC, '404.html')));

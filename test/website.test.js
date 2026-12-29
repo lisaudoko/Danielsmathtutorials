@@ -26,4 +26,14 @@ test('only the website address may call the server from a browser', async t => {
   assert.equal(other.headers.get('access-control-allow-origin'), null);
   const post = await fetch(url + '/api/logout', { method: 'POST', headers: { Origin: 'https://other.example', 'Content-Type': 'application/json' }, body: '{}' });
   assert.equal(post.status, 403);
+
+  // The server's own address shows no app pages.
+  const home = await fetch(url + '/');
+  assert.equal(home.status, 200);
+  assert.match(await home.text(), /href="https:\/\/site\.example\/ackeeprep\/"/);
+  for (const page of ['/index.html', '/app.js', '/bank.js', '/admin.html', '//other.example']) {
+    const r = await fetch(url + page, { redirect: 'manual' });
+    assert.equal(r.status, 302, page);
+    assert.equal(r.headers.get('location'), 'https://site.example/ackeeprep' + page);
+  }
 });
