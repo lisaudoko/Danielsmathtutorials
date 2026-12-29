@@ -31,6 +31,13 @@ const { bundle, website } = require('../supabase/build.js');
     assert.equal(foreign.status, 403);
     assert.equal((await fetch(url + '/cron', { headers: { 'x-cron-key': 'tick' } })).status, 200, log);
     assert.equal((await fetch(url + '/cron')).status, 404);
+    const forgot = async (ip, n) => (await fetch(url + '/api/forgot', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://danielsmathtutorials.com', 'cf-connecting-ip': ip },
+      body: JSON.stringify({ email: `nobody${n}@example.invalid` }) })).status;
+    const tries = [];
+    for (let i = 0; i < 9; i++) tries.push(await forgot('203.0.113.7', i));
+    assert.deepEqual(tries.slice(-2), [200, 429], 'one caller is limited');
+    assert.equal(await forgot('203.0.113.8', 99), 200, 'another caller is not');
     console.log('ok  the one-file Supabase build starts and answers under the function name');
   } finally {
     child.kill();

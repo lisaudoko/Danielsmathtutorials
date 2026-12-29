@@ -26,6 +26,10 @@ if (env('PEP_TUTOR_EMAIL') && env('PEP_TUTOR_PASSWORD')) {
 
 http.createServer((req, res) => {
   req.url = req.url.replace(/^(\/functions\/v1)?\/pep(?=\/|\?|$)/, '') || '/';
+  // Supabase's gateway says who is calling. Without this, one caller looks like many and slips past the limits.
+  // The website's relay says it again for its own visitors, so this is replaced for them.
+  const caller = req.headers['cf-connecting-ip'];
+  if (caller) Object.defineProperty(req, 'ip', { value: caller, configurable: true });
   if (req.url.startsWith('/api/')) return app.app(req, res);
   // A function has no timers of its own. Supabase calls this instead.
   if (req.url === '/cron' && env('PEP_CRON_KEY') && req.headers['x-cron-key'] === env('PEP_CRON_KEY'))
