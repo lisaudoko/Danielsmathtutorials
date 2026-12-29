@@ -6,13 +6,10 @@ const ready = [
   { href: '/resources/multiplication-chart/', title: 'Multiplication chart', text: 'All products from 1 × 1 to 12 × 12 on one page.' },
   { href: '/resources/addition-worksheet/', title: 'Addition worksheet', text: '20 two-digit problems, with an answer key.' },
 ];
-// The remaining items from the original site. Move each one to "ready" when it exists.
-const planned = ['Fraction practice', 'Geometry shapes guide', 'Algebra practice problems', 'Math formula sheet', 'Daily math challenge', 'Weekly brain teasers', 'Advanced problem set'];
 ---
 <BaseLayout menu="worksheets"
   title="Free Resources | Daniel's Math Tutorials"
   description="Free printable math charts and worksheets."
-  draft="Two resources are ready. The planned list below is for the owner and must be removed or finished before launch."
 >
   <div class="wrap">
     <div class="page-head">
@@ -28,10 +25,6 @@ const planned = ['Fraction practice', 'Geometry shapes guide', 'Algebra practice
         </div>
       ))}
     </div>
-    <section>
-      <h2>Planned</h2>
-      <ul>{planned.map((title) => <li>{title}</li>)}</ul>
-    </section>
     <SignupPrompt title="Want more practice?" text="Create a free account to save your progress as you learn." />
   </div>
 </BaseLayout>
@@ -40,8 +33,5 @@ const planned = ['Fraction practice', 'Geometry shapes guide', 'Algebra practice
   .ready { display: grid; gap: 1.25rem; margin-top: 2.75rem; }
   .panel p { margin-block: 0.5rem 1.5rem; color: var(--ink-soft); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  section { margin-top: 3.5rem; }
-  ul { display: grid; gap: 0 3rem; margin: 0.75rem 0 0; padding: 0; list-style: none; color: var(--ink-soft); }
-  li { padding-block: 0.75rem; border-bottom: 1px solid var(--rule); }
-  @media (min-width: 44rem) { .ready, ul { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 44rem) { .ready { grid-template-columns: 1fr 1fr; } }
 </style>

@@ -47,7 +47,7 @@ const { shards = !!menu && ['learn', 'courses', 'plans', 'account'].includes(men
   </head>
   <body class:list={{ 'with-menu': menu }}>
     <a class="skip" href="#content">Skip to content</a>
-    {draft && <p class="draft no-print"><strong>Draft page.</strong> {draft}</p>}
+    {draft && <p class="draft no-print"><strong>Please note:</strong> {draft}</p>}
     <Header shards={shards} />
     <div class="frame">
       {menu && <SideMenu current={menu} />}
