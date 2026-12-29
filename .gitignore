@@ -5,3 +5,5 @@ __pycache__/
 .data/
 # Paid content. Never push it to a public repository.
 server/premium/
+# Built for Supabase. It holds the paid content.
+supabase/dist/

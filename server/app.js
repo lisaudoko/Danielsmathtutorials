@@ -16,7 +16,7 @@ const MAX_STUDENTS = 8;
 
 function createApp({ db, mail, secret, appUrl, production = false, limitScale = 1,
   claude = null, model = 'claude-opus-5-6', adminEmail = null,
-  stripe = null, webhookSecret = null, cookieDomain = undefined, premiumFile = path.join(__dirname, 'premium', 'prem.js') }) {
+  stripe = null, webhookSecret = null, cookieDomain = undefined, relayKey = null, premiumFile = path.join(__dirname, 'premium', 'prem.js') }) {
   const app = express();
   app.disable('x-powered-by');
   if (production) app.set('trust proxy', 1);
@@ -25,6 +25,14 @@ function createApp({ db, mail, secret, appUrl, production = false, limitScale = 
   const newToken = () => crypto.randomBytes(32).toString('base64url');
   const fail = (res, status, error) => res.status(status).json({ error });
 
+  // The website passes requests through its own host. With the shared key, believe its word on who is asking,
+  // so that the limits on guessing count each visitor and not the website as one.
+  const sha = s => crypto.createHash('sha256').update(s).digest();
+  if (relayKey) app.use((req, res, next) => {
+    const ip = req.get('x-relay-ip');
+    if (ip && crypto.timingSafeEqual(sha(req.get('x-relay-key') || ''), sha(relayKey))) Object.defineProperty(req, 'ip', { value: ip });
+    next();
+  });
   app.use((req, res, next) => {
     res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +

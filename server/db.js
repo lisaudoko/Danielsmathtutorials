@@ -7,13 +7,14 @@ const path = require('path');
 // which has its own students and progress tables. Never add public to the search path.
 const SCHEMA = 'ackeeprep';
 
-async function connect({ url, dir } = {}) {
+async function connect({ url, dir, max } = {}) {
   if (url) {
     // The transaction pooler forgets the search path between queries.
     if (new URL(url).port === '6543') throw new Error('DATABASE_URL: use the Session pooler string (port 5432), not port 6543.');
     const { Pool } = require('pg');
     const pool = new Pool({
       connectionString: url,
+      max,
       verify: (c, done) => c.query(`SET search_path TO ${SCHEMA}`).then(() => done(), done)
     });
     pool.on('error', e => console.error('Database connection lost:', e.message));
@@ -53,16 +54,20 @@ async function connect({ url, dir } = {}) {
   };
 }
 
-async function migrate(db) {
+const fromDisk = () => {
+  const from = path.join(__dirname, 'migrations');
+  return fs.readdirSync(from).filter(f => f.endsWith('.sql')).sort().map(name => [name, fs.readFileSync(path.join(from, name), 'utf8')]);
+};
+
+async function migrate(db, files = fromDisk()) {
   // Look first: a database user limited to this schema may not run CREATE SCHEMA at all.
   if (!(await db.query('SELECT 1 AS x FROM pg_namespace WHERE nspname=$1', [SCHEMA])).length) await db.query(`CREATE SCHEMA ${SCHEMA}`);
   await db.query('CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)');
   const done = new Set((await db.query('SELECT name FROM schema_migrations')).map(r => r.name));
-  const from = path.join(__dirname, 'migrations');
-  for (const name of fs.readdirSync(from).filter(f => f.endsWith('.sql')).sort()) {
+  for (const [name, sql] of files) {
     if (done.has(name)) continue;
     await db.tx(async t => {
-      await t.exec(fs.readFileSync(path.join(from, name), 'utf8'));
+      await t.exec(sql);
       await t.query('INSERT INTO schema_migrations (name) VALUES ($1)', [name]);
     });
   }

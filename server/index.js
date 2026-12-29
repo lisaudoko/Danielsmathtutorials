@@ -57,7 +57,8 @@ const Stripe = require('stripe');
     mail,
     secret: env.SESSION_SECRET || 'local-only-not-secret',
     appUrl,
-    cookieDomain: env.COOKIE_DOMAIN || undefined
+    cookieDomain: env.COOKIE_DOMAIN || undefined,
+    relayKey: env.RELAY_KEY || null
   });
   app.listen(port, () => console.log(`Ackee Prep is running at http://localhost:${port}`));
 })().catch(e => { console.error(e.message); process.exit(1); });

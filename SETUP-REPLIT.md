@@ -1,5 +1,9 @@
 # Trial run of Ackee Prep
 
+> **No DNS setup needed.** The website passes sign-ins to the server itself (`relay.php`). Skip the `api.danielsmathtutorials.com` parts below.
+> Add the secret `RELAY_KEY` (it matches `relay-key.php` in the uploaded folder), and use
+> `https://danielsmathtutorials.replit.app/api/stripe/webhook` as the Stripe webhook address.
+
 The **server** (accounts, progress, payments, AI) runs on Replit. The website and, later, the phone app both use it.
 The **website** is plain files on Hostinger, at `danielsmathtutorials.com/ackeeprep`.
 
