@@ -11,7 +11,7 @@ const Stripe = require('stripe');
 (async () => {
   const env = process.env;
   const production = env.NODE_ENV === 'production' || !!env.REPLIT_DEPLOYMENT;
-  if (production) for (const k of ['DATABASE_URL', 'SESSION_SECRET', 'APP_URL', 'EMAIL_API_KEY', 'EMAIL_FROM'])
+  if (production) for (const k of ['DATABASE_URL', 'SESSION_SECRET', 'APP_URL', 'SMTP_USER', 'SMTP_PASSWORD', 'EMAIL_FROM'])
     if (!env[k]) throw new Error(`Set ${k} before starting.`);
   const port = Number(env.PORT) || 3000;
   const dir = path.join(__dirname, '..', '.data');
@@ -34,7 +34,7 @@ const Stripe = require('stripe');
   if (key?.startsWith('sk_live') && env.ALLOW_LIVE_PAYMENTS !== 'yes') throw new Error('Live Stripe key: set ALLOW_LIVE_PAYMENTS=yes once the launch checklist is complete.');
   if (!key) console.log('No STRIPE_SECRET_KEY: payments are off.');
   const stripe = key ? new Stripe(key) : null;
-  const mail = mailer({ apiKey: env.EMAIL_API_KEY, from: env.EMAIL_FROM, production });
+  const mail = mailer({ user: env.SMTP_USER, password: env.SMTP_PASSWORD, from: env.EMAIL_FROM, host: env.SMTP_HOST || undefined, production });
   const appUrl = (env.APP_URL || `http://localhost:${port}`).replace(/\/$/, '');
   await seedTutors(db, (env.TUTOR_EMAILS || '').split(','), (env.TUTOR_NAMES || '').split(','));
   const live = () => sweepLive({ db, stripe, mail, appUrl }).catch(e => console.error(e.message));

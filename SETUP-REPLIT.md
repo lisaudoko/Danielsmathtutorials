@@ -13,9 +13,8 @@ Make these accounts. Never paste a key into a chat or into the code.
 | Service | What it does | What you need from it |
 |---|---|---|
 | Replit (a paid plan for publishing) | Runs the server | |
-| Hostinger (you have it) | The website and the domain settings | |
+| Hostinger (you have it) | The website, the domain settings and email | A mailbox and its password |
 | Supabase | Database | A connection string |
-| Resend | Sends email | An API key |
 | Stripe (test mode) | Payments | A secret key and a webhook secret |
 | Anthropic Console | The AI assistant | An API key |
 
@@ -44,9 +43,11 @@ The app creates its own tables the first time it starts.
 
 ## 2. Email
 
-1. In Resend, add `danielsmathtutorials.com` and copy the DNS records it shows into the domain's DNS settings in Hostinger.
-2. Wait until Resend says **Verified**.
-3. Create an API key.
+Ackee Prep sends email through a Hostinger mailbox, `daniel@danielsmathtutorials.com`.
+
+1. In Hostinger, open **Emails** and check the mailbox works.
+2. To send from another address, add an **alias** to that mailbox, such as `hello@danielsmathtutorials.com`. An alias has no password of its own.
+3. The server keeps the mailbox password, and that password also opens the mailbox's inbox. A separate mailbox used only for Ackee Prep is safer, if your plan includes one.
 
 ## 3. Get the code onto Replit
 
@@ -95,8 +96,9 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 | `COOKIE_DOMAIN` | `danielsmathtutorials.com` |
 | `SESSION_SECRET` | First random value. Never change it: your admin sign-in depends on it |
 | `BACKUP_KEY` | Second random value. **Save a copy in your password manager.** Backups cannot be opened without it |
-| `EMAIL_API_KEY` | Your Resend key |
-| `EMAIL_FROM` | An address on your domain, such as `Ackee Prep <hello@danielsmathtutorials.com>` |
+| `SMTP_USER` | `daniel@danielsmathtutorials.com` (the mailbox, not the alias) |
+| `SMTP_PASSWORD` | That mailbox's password |
+| `EMAIL_FROM` | The alias, such as `Ackee Prep <hello@danielsmathtutorials.com>` |
 | `ADMIN_EMAIL` | Your email |
 | `TUTOR_EMAILS` | Daniel's email, then the second tutor's, with a comma. For the trial, use an address you can read that is different from your parent test address |
 | `TUTOR_NAMES` | `Daniel,` then the second tutor's name |
@@ -166,7 +168,7 @@ BACKUP_KEY='...' DATABASE_URL='...' node server/backup.js restore backup.bin
 | "That request came from another site", or nothing loads after sign-in | `APP_URL` does not match the address in your browser (watch for `www.`) |
 | Signed in, but each student sees the wrong saved work | `COOKIE_DOMAIN` is missing |
 | App stops at once with "Set ... before starting" | That secret is missing from the published app |
-| No email arrives | Domain not verified, or `EMAIL_FROM` is not on that domain |
+| No email arrives | Wrong `SMTP_PASSWORD`, or `EMAIL_FROM` is not the mailbox or one of its aliases |
 | Paid but nothing changed | Webhook address or signing secret is wrong. Check deliveries in Stripe |
 | Database connection error | Use the Session pooler string, with the right password |
 | Premium lessons are empty | `server/premium/prem.js` is missing. Upload it and publish again |
