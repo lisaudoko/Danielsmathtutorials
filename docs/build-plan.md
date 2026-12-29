@@ -24,8 +24,10 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 
 ## Phase 3: Booking
 
-- [ ] Owner sets up Cal.com and Stripe, with step-by-step help
-- [ ] Replace the switched-off form with the real calendar and payment
+- [x] Tutoring request form for logged-in people, built and tested against a stand-in
+- [x] Owner deploys the tutoring service and receives a test request
+- [x] Owner sets up Calendly and Stripe, with step-by-step help
+- [x] Replace the switched-off form with the real calendar and payment
 
 **Finished when** a test booking shows the right price, takes a test payment, reaches the owner's calendar, and emails both sides. A declined card must not create a confirmed booking.
 
@@ -75,7 +77,14 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 ## Phase 6: Subscriptions and premium videos
 
 - [ ] Owner chooses tiers, prices, and a video host
-- [ ] Stripe Checkout, customer portal, and the function that records plans
-- [ ] Paid plans have no shard limit, checked by the database
-- [ ] Premium lesson page with a protected video
+- [x] Stripe Checkout, customer portal, and the function that records plans, built and tested against a stand-in
+- [x] Owner deploys the payment service in Supabase, then a test payment is made with Stripe's test card
+- [x] Plans stored in the database, set by hand until Stripe is connected
+- [x] Paid plans have no shard limit, checked by the database
+- [ ] Owner runs `1-setup.sql` again, then Pro is checked with a real login
+- [x] Lesson videos with signed Bunny links, starting with Calculus 1 Unit 1
+- [ ] Owner runs the setup and videos files and saves the Bunny key, then a video is checked with a real login
 - [ ] Every test listed under subscriptions in `features.md`
+- [x] Lesson assistant for Premium built and tested against a stand-in
+- [ ] Owner gets an Anthropic key and deploys the assistant, then its answers are checked for math and safety
+- [ ] Children's privacy review covers the assistant, then it is listed under Premium in `plans.ts`

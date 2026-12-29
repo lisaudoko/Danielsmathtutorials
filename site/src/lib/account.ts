@@ -1,3 +1,5 @@
+import { paymentsReady } from '../data/billing';
+import { askStripe } from './billing';
 import { supabase } from './supabase';
 
 // Closing an account locks it at once and deletes it for good after 14 days.
@@ -21,6 +23,8 @@ export async function leaveIfClosed(): Promise<void> {
 
 /** Closes the account, logs out every device, and returns the deletion date. */
 export async function closeAccount(): Promise<Date> {
+  // First stop any plan from renewing. If that fails, the account stays open.
+  if (paymentsReady) await askStripe('cancel');
   const { data, error } = await supabase.rpc('close_account');
   if (error) throw error;
   const { error: problem } = await supabase.auth.signOut({ scope: 'global' });

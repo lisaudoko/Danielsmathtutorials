@@ -1,5 +1,5 @@
 ---
-import { plans, usd, yearlySaving } from '../data/plans';
+import { perDay, plans, usd, yearlySaving } from '../data/plans';
 ---
 <div class="plan-picker">
   <fieldset hidden>
@@ -17,11 +17,11 @@ import { plans, usd, yearlySaving } from '../data/plans';
           <>
             <div data-billing="monthly">
               <p class="price">{usd(plan.price.monthly)} <span>a month</span></p>
-              <p class="detail">or {usd(plan.price.yearly)} a year</p>
+              <p class="detail">About {perDay(plan.price, 'monthly')} a day</p>
             </div>
             <div data-billing="yearly" hidden>
               <p class="price">{usd(plan.price.yearly)} <span>a year</span></p>
-              <p class="detail">Save {yearlySaving(plan.price)}% compared with monthly</p>
+              <p class="detail">About {perDay(plan.price, 'yearly')} a day. Save {yearlySaving(plan.price)}%</p>
             </div>
           </>
         ) : (
@@ -31,8 +31,10 @@ import { plans, usd, yearlySaving } from '../data/plans';
           </div>
         )}
         <a class:list={['button', { quiet: plan.id !== 'pro' }]} href={`/signup/?plan=${plan.id}`} data-plan={plan.id} data-logged-out>{plan.action}</a>
-        {/* Until Stripe is connected, every member is on Free and cannot change plan. */}
-        <p class="member" data-logged-in>{plan.price ? 'Not open for upgrades yet' : 'Your current plan'}</p>
+        <div class="member" data-logged-in data-member={plan.id}>
+          <p>&nbsp;</p>
+          <a class:list={['button', { quiet: plan.id !== 'pro' }]} href="/checkout/" hidden></a>
+        </div>
         <ul>
           {plan.features.map((feature) => (
             <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 4.5 4.5L19 7.5" /></svg><span>{feature}</span></li>
@@ -41,10 +43,16 @@ import { plans, usd, yearlySaving } from '../data/plans';
       </section>
     ))}
   </div>
+  <p class="problem" role="alert"></p>
   <p class="currency">Prices are in US dollars.<br />All payments are processed by Stripe.</p>
 </div>
 
 <script>
+  import { paymentsReady } from '../data/billing';
+  import { plans } from '../data/plans';
+  import { getBilling, openPortal } from '../lib/billing';
+  import { getPlan } from '../lib/plan';
+
   const picker = document.querySelector<HTMLElement>('.plan-picker')!;
   const fieldset = picker.querySelector('fieldset')!;
 
@@ -55,10 +63,35 @@ import { plans, usd, yearlySaving } from '../data/plans';
       const plan = link.dataset.plan;
       link.href = `/signup/?plan=${plan}${plan === 'free' ? '' : `&billing=${billing}`}`;
     });
+    picker.querySelectorAll<HTMLElement>('[data-member]').forEach((item) => {
+      item.querySelector('a')!.href = `/checkout/?plan=${item.dataset.member}&billing=${billing}`;
+    });
   }
   fieldset.hidden = false;
   fieldset.addEventListener('change', update);
   update();
+
+  async function showMember() {
+    const current = await getPlan();
+    // Someone paying through Stripe switches there, so they never pay for two plans.
+    const paying = paymentsReady && current !== 'free' && (await getBilling()).stripe;
+    const mine = plans.findIndex((plan) => plan.id === current);
+    plans.forEach((plan, i) => {
+      const item = picker.querySelector<HTMLElement>(`[data-member="${plan.id}"]`)!;
+      const text = item.querySelector('p')!;
+      const link = item.querySelector('a')!;
+      const canChoose = paymentsReady && plan.price && i !== mine && (paying || i > mine);
+      text.hidden = Boolean(canChoose);
+      link.hidden = !canChoose;
+      text.textContent = i === mine ? 'Your current plan' : i < mine ? 'Included in your plan' : 'Not open for upgrades yet';
+      link.textContent = paying ? `Switch to ${plan.name}` : `Choose ${plan.name}`;
+      if (paying) link.addEventListener('click', (event) => {
+        event.preventDefault();
+        openPortal().catch(() => { picker.querySelector('.problem')!.textContent = 'Your plan page could not be opened. Please try again.'; });
+      });
+    });
+  }
+  if (document.documentElement.classList.contains('logged-in')) showMember().catch(console.warn);
 </script>
 
 <style>
@@ -77,8 +110,10 @@ import { plans, usd, yearlySaving } from '../data/plans';
   .price { margin-top: 1.25rem; font-size: 2.3rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; }
   .price span { font-size: 1.0625rem; font-weight: 500; letter-spacing: 0; }
   .detail { margin-top: 0.2rem; color: var(--ink-soft); font-size: 1rem; }
-  .button, .member { margin-block: 1.5rem; }
-  .member { font-weight: 600; }
+  section > .button, .member { margin-block: 1.5rem; }
+  .member { display: grid; font-weight: 600; }
+  .problem { color: var(--retry); font-weight: 600; }
+  .problem:not(:empty) { margin-top: 1.25rem; }
   ul { display: grid; gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
   li { display: flex; align-items: flex-start; gap: 0.6rem; }
   svg { width: 1.3rem; flex: none; margin-top: 0.2rem; fill: none; stroke: var(--green); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }

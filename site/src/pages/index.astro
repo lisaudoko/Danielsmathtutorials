@@ -4,16 +4,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import CourseCards from '../components/CourseCards.astro';
 import Values from '../components/Values.astro';
 import PlanCards from '../components/PlanCards.astro';
+import TutoringSteps from '../components/TutoringSteps.astro';
 import Waves from '../components/Waves.astro';
 import students from '../assets/students.jpg';
 import { business } from '../data/business';
 import { stages } from '../data/grades';
+import { tutoring, tutoringPrice, usd } from '../data/plans';
 import { ackeePrep } from '../data/ackeePrep';
 ---
 <BaseLayout
   title={`${business.name} | Kindergarten to College`}
   description="Math lessons, free resources and one-on-one tutoring for students from kindergarten to college."
-  draft="Sign-up is not connected yet, and plan prices and features are placeholders."
+  draft="Sign-up is not connected yet, and plan features are placeholders."
   flush
 >
   <div class="hero">
@@ -50,6 +52,13 @@ import { ackeePrep } from '../data/ackeePrep';
         </div>
       ))}
     </div>
+  </section>
+
+  <section class="band wrap how" aria-labelledby="how-title">
+    <h2 id="how-title">How tutoring works</h2>
+    <p>One-on-one and online. {usd(tutoringPrice('free'))} for {tutoring.minutes} minutes, with member discounts on Pro and Premium.</p>
+    <TutoringSteps across />
+    <a class="button" href="/book/">Book a session</a>
   </section>
 
   {ackeePrep.show && (
@@ -122,6 +131,9 @@ import { ackeePrep } from '../data/ackeePrep';
   :is(.depth-2, .depth-3) a:hover { background: var(--aqua); color: var(--night); }
   :is(.depth-2, .depth-3) a:focus-visible { outline-color: #fff; }
 
+  .how { padding-top: 0; }
+  .how > p { margin-top: 0.75rem; color: var(--ink-soft); }
+  .how .button { margin-top: 2rem; }
   .exam { padding-bottom: clamp(3rem, 6.5vw, 5.5rem); }
   .exam p { margin: 0.75rem 0 1.25rem; color: var(--ink-soft); }
   .values { padding-top: 0; }

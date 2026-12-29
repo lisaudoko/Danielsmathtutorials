@@ -1,0 +1,18 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { business } from '../data/business';
+---
+<BaseLayout title={`Contact | ${business.name}`} description="Email Daniel about math lessons, tutoring or your account.">
+  <div class="wrap narrow prose">
+    <h1>Contact us</h1>
+    <p>Questions about lessons, tutoring, your account or a payment? Send an email.</p>
+    <p><a class="button" href={`mailto:${business.email}`}>Email {business.email}</a></p>
+    <p>All tutoring is online.</p>
+    <h2>What to include</h2>
+    <ul>
+      <li>The student's grade and the math topic, if you are asking about tutoring or a lesson</li>
+      <li>The email address on your account, if you are asking about your account or a payment</li>
+    </ul>
+    <p>Please do not send passwords or card numbers. Students under 13 should ask a parent or guardian to write.</p>
+  </div>
+</BaseLayout>

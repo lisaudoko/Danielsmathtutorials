@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadLesson, type Lesson } from '../../lib/lessons';
+import type { PlanId } from '../../data/plans';
+import { getPlan } from '../../lib/plan';
+import { hasVideo } from '../../lib/videos';
 import { finishQuiz, loadShards, mostShards, nextShards, watchShards, type Shards } from '../../lib/shards';
 import type { CalculatorKind } from '../../data/grades';
+import Assistant from './Assistant';
 import Calculator from './Calculator';
 import MathText, { plain } from './MathText';
 import Picture from './Picture';
 import QuickCheck from './QuickCheck';
+import WatchLesson from './WatchLesson';
 import './lesson.css';
 
 interface Props {
@@ -15,16 +20,17 @@ interface Props {
   calculator?: CalculatorKind;
 }
 
-type State = { status: 'checking' | 'locked' | 'failed' } | { status: 'open'; lesson: Lesson };
+type State = { status: 'checking' | 'locked' | 'failed' } | { status: 'open'; lesson: Lesson; video: boolean; plan: PlanId };
 
 export default function LessonView({ grade, id, next, calculator }: Props) {
   const [state, setState] = useState<State>({ status: 'checking' });
   const address = `/lessons/${grade}/${id}/`;
 
   useEffect(() => {
-    loadLesson(grade, id).then(
-      (lesson) => {
-        if (lesson) return setState({ status: 'open', lesson });
+    // The plan is loaded too, for the video button and the assistant.
+    Promise.all([loadLesson(grade, id), hasVideo(grade, id), getPlan()]).then(
+      ([lesson, video, plan]) => {
+        if (lesson) return setState({ status: 'open', lesson, video, plan });
         // The saved login has ended, so bring back the log in and sign up links.
         document.documentElement.classList.remove('logged-in');
         setState({ status: 'locked' });
@@ -37,7 +43,9 @@ export default function LessonView({ grade, id, next, calculator }: Props) {
     case 'open':
       return (
         <>
+          {state.video && <WatchLesson grade={grade} id={id} />}
           <LessonPages lesson={state.lesson} grade={grade} id={id} next={next} />
+          {state.plan !== 'free' && <><div className="assistant-space" /><Assistant grade={grade} id={id} plan={state.plan} /></>}
           {calculator && <Calculator kind={calculator} />}
         </>
       );
@@ -100,6 +108,7 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
   const [round, setRound] = useState(0);
   const [saving, setSaving] = useState<'' | 'saving' | 'saved' | 'failed'>('');
   const [perfectUnit, setPerfectUnit] = useState(false);
+  const [tokens, setTokens] = useState(0);
   const [shards, setShards] = useState<Shards | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const practice = lesson.examples.length + 1;
@@ -124,11 +133,12 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
 
   // The lesson counts as finished once every quiz question is answered.
   const finished = answered === total;
-  const out = shards?.amount === 0;
+  const unlimited = shards?.unlimited ?? false;
+  const out = shards?.amount === 0 && !unlimited;
   function save() {
     setSaving('saving');
     finishQuiz(grade, id).then(
-      (perfect) => { setPerfectUnit(perfect); setSaving('saved'); },
+      (result) => { setPerfectUnit(result.perfect); setTokens(result.tokens); setSaving('saved'); },
       () => setSaving('failed'),
     );
   }
@@ -173,7 +183,6 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
               <ul className="points">{lesson.points.map((point) => <li key={point}><MathText text={point} /></li>)}</ul>
             </>
           )}
-          <p className="extra">Prefer to watch? <a href="/pricing/" data-upgrade="video">See the video lesson</a></p>
         </>
       )}
 
@@ -190,8 +199,8 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
 
       {/* Stays on the page while hidden, so answers are kept when someone looks back. */}
       <div hidden={page !== practice}>
-        <p className="lead">Choose an answer for each question. If you miss, you use 1 shard, then get a hint and another try.</p>
-        {shards && <p className="left"><img src="/shard.svg" alt="" width="22" height="22" /> {shards.amount} of {mostShards} shards left</p>}
+        <p className="lead">Choose an answer for each question. If you miss, you {!unlimited && 'use 1 shard, then '}get a hint and another try.</p>
+        {shards && !unlimited && <p className="left"><img src="/shard.svg" alt="" width="22" height="22" /> {shards.amount} of {mostShards} shards left</p>}
         {lesson.checks.map((check, i) => (
           <QuickCheck
             key={`${round}-${i}`}
@@ -200,6 +209,7 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
             lesson={id}
             index={i}
             out={out}
+            unlimited={unlimited}
             onDone={(firstTry) => setResults((previous) => ({ ...previous, [i]: firstTry }))}
           />
         ))}
@@ -208,7 +218,8 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
         <p className="saved" role="status">
           {saving === 'saving' && 'Saving...'}
           {saving === 'saved' && 'Lesson finished and saved.'}
-          {saving === 'saved' && perfectUnit && ` Every quiz in this unit is perfect. ${shards?.amount === mostShards ? 'Your shards are full.' : 'You earned 1 shard.'}`}
+          {saving === 'saved' && perfectUnit && ` Every quiz in this unit is perfect.${unlimited ? '' : shards?.amount === mostShards ? ' Your shards are full.' : ' You earned 1 shard.'}`}
+          {saving === 'saved' && tokens > 0 && ` You finished the unit and earned ${tokens} tokens for Danny.`}
           {saving === 'failed' && <>Your result could not be saved. <button type="button" onClick={save}>Try again</button></>}
         </p>
         {finished && (

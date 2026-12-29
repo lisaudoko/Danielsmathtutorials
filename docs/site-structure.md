@@ -13,12 +13,12 @@
 /pricing/                     Free and paid plans
 /ackeeprep/                   The Ackee Prep website (plain files in site/public/ackeeprep/)
 /about/                       The tutor, and reviews when there are real ones
-/contact/                     Email and phone (not built yet)
+/contact/                     Email
 /signup/                      Create an account and choose a plan
 /login/                       Log in
 /account/                     Profile, plan, and progress (not built yet)
-/privacy/                     Privacy policy
-/terms/                       Terms, cancellations, refunds
+/privacy/                     Privacy policy (draft, awaiting review)
+/terms/                       Terms, cancellations, refunds (draft, awaiting review)
 /404.html                     Page not found
 ```
 

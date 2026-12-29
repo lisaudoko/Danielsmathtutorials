@@ -11,11 +11,13 @@ interface Props {
   index: number;
   /** No shards are left. Hides the question unless it is already under way. */
   out: boolean;
+  /** Paid plans do not use shards. */
+  unlimited: boolean;
   /** Called once, when the question is finished. */
   onDone: (firstTry: boolean) => void;
 }
 
-export default function QuickCheck({ check, grade, lesson, index, out, onDone }: Props) {
+export default function QuickCheck({ check, grade, lesson, index, out, unlimited, onDone }: Props) {
   const name = useId();
   const [picked, setPicked] = useState<number | null>(null);
   const [misses, setMisses] = useState<number[]>([]);
@@ -84,7 +86,7 @@ export default function QuickCheck({ check, grade, lesson, index, out, onDone }:
       </fieldset>
       {!result && <button className="button" type="submit" aria-disabled={busy}>{busy ? 'Checking...' : 'Check answer'}</button>}
       <p className={`feedback ${tone}`} role="status"><MathText text={message} /></p>
-      {misses.length === 1 && !result && <p className="used"><img src="/shard.svg" alt="" width="20" height="20" /> 1 shard used</p>}
+      {misses.length === 1 && !result && !unlimited && <p className="used"><img src="/shard.svg" alt="" width="20" height="20" /> 1 shard used</p>}
     </form>
   );
 }

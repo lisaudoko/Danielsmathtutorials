@@ -31,6 +31,7 @@ import { mostShards, shardsPerHour } from '../lib/shards';
     panel.querySelector('.when')!.textContent = `${nextShards(latest)}.`;
   };
   watchShards((shards) => {
+    if (shards.unlimited) return; // The counter stays hidden on paid plans.
     const lost = latest !== null && shards.amount < latest.amount;
     latest = shards;
     for (const button of buttons) {

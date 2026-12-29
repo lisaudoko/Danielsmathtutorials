@@ -1,0 +1,67 @@
+/* The calculator sits bottom right, so this sits bottom left. */
+.assistant-open, .assistant { position: fixed; left: 1.25rem; bottom: 1.25rem; z-index: 6; }
+
+/* The words sit above the round button, so they never reach the calculator. */
+.assistant-open { display: grid; justify-items: start; gap: 0.6rem; padding: 0; border: 0; border-radius: 1rem; background: none; font: inherit; cursor: pointer; }
+.assistant-open .hello { display: grid; padding: 0.5rem 0.9rem; border: 1px solid var(--accent); border-radius: 1rem 1rem 1rem 0.25rem; background: var(--paper); color: var(--ink); box-shadow: 0 4px 16px rgb(5 48 74 / 0.18); font-size: 0.875rem; line-height: 1.3; text-align: left; }
+.assistant-open .hello strong { color: var(--accent); font-size: 1rem; }
+.assistant-open .round { display: grid; place-items: center; width: 3.75rem; height: 3.75rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 20px rgb(5 48 74 / 0.3); }
+.assistant-open:hover .round { background: var(--accent-dark); }
+.assistant-open svg { width: 1.75rem; height: 1.75rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.assistant {
+  display: flex;
+  flex-direction: column;
+  width: min(24rem, calc(100vw - 1.5rem));
+  height: min(34rem, calc(100dvh - 2rem));
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: 0 12px 40px rgb(5 48 74 / 0.3);
+  overflow: hidden;
+  font-size: 1rem;
+}
+.assistant header { display: flex; align-items: center; gap: 0.15rem; padding: 0.4rem; background: var(--night); color: #fff; cursor: move; touch-action: none; user-select: none; }
+.assistant h2 { flex: 1; min-width: 0; font-size: 1.0625rem; }
+.assistant header button { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font-size: 1.7rem; line-height: 1; cursor: pointer; }
+.assistant header button:focus-visible { outline-color: #fff; }
+.assistant header .grip { cursor: move; }
+.assistant header svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.assistant header .grip svg { stroke-width: 3; }
+/* Unseen strips along the edges and corners, to drag for a new size. */
+.assistant .edge { position: absolute; touch-action: none; --grab: 6px; }
+.assistant .n, .assistant .s { left: 0; right: 0; height: var(--grab); cursor: ns-resize; }
+.assistant .e, .assistant .w { top: 0; bottom: 0; width: var(--grab); cursor: ew-resize; }
+.assistant .ne, .assistant .nw, .assistant .se, .assistant .sw { width: calc(2 * var(--grab)); height: calc(2 * var(--grab)); cursor: nesw-resize; }
+.assistant .nw, .assistant .se { cursor: nwse-resize; }
+.assistant .n, .assistant .ne, .assistant .nw { top: 0; }
+.assistant .s, .assistant .se, .assistant .sw { bottom: 0; }
+.assistant .e, .assistant .ne, .assistant .se { right: 0; }
+.assistant .w, .assistant .nw, .assistant .sw { left: 0; }
+/* A finger needs a wider strip than a mouse. */
+@media (pointer: coarse) {
+  .assistant .edge { --grab: 12px; }
+}
+.assistant .thinking { display: flex; gap: 0.35rem; align-items: center; height: 1.5rem; }
+.assistant .thinking i { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--accent); animation: thinking 1.2s ease-in-out infinite; }
+.assistant .thinking i:nth-of-type(2) { animation-delay: 0.15s; }
+.assistant .thinking i:nth-of-type(3) { animation-delay: 0.3s; }
+@keyframes thinking {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-0.4rem); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistant .thinking i { animation: none; }
+}
+.assistant .talk { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 1rem 1rem; }
+.assistant .greeting { padding: 0.7rem 0.9rem; border-radius: 1rem; background: var(--tint); }
+.assistant .note { margin-top: 0.5rem; color: var(--ink-soft); font-size: 0.8125rem; text-align: center; }
+.assistant .said { margin-top: 0.75rem; padding: 0.7rem 0.9rem; border-radius: 1rem; background: var(--tint); overflow-wrap: anywhere; }
+.assistant .said.mine { background: var(--wash); }
+.assistant .said p { margin-top: 0.2rem; white-space: pre-line; }
+.assistant sup, .assistant sub { font-size: 0.72em; line-height: 0; }
+.assistant form { padding: 0.75rem 1rem; border-top: 1px solid var(--rule); }
+.assistant textarea { display: block; box-sizing: border-box; width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--control-border); border-radius: var(--radius-small); background: var(--paper); color: var(--ink); font: inherit; resize: none; }
+.assistant form div { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.5rem; color: var(--ink-soft); font-size: 0.875rem; }
+.assistant button:disabled { opacity: 0.55; cursor: default; }
+.assistant .problem:not(:empty) { margin-bottom: 0.5rem; color: var(--retry); font-weight: 600; font-size: 0.9375rem; }

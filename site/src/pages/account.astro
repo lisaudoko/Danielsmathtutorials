@@ -8,6 +8,10 @@ import { grades } from '../data/grades';
     <p id="status" role="status">Loading your account...</p>
     <div id="account" hidden>
       <p class="email"></p>
+      <p class="plan"></p>
+      <p class="renewal"></p>
+      <button class="button quiet manage" type="button" hidden>Manage plan</button>
+      <p class="error" id="plan-problem" role="alert"></p>
       <div id="students"></div>
       <div class="actions">
         <a class="button" href="/learn/">Go to my learning</a>
@@ -27,6 +31,7 @@ import { grades } from '../data/grades';
       <h2 id="close-title">Delete your account?</h2>
       <p>Your account will be closed and logged out on every device right away.</p>
       <p class="warning">You can reopen it until <strong class="until"></strong> with a message sent to your email. After that, your login, learning details, and finished lessons are <strong>permanently deleted</strong> and cannot be recovered.</p>
+      <p class="paying" hidden>Your plan will also be cancelled, so you will not be charged again. Time you already paid for is not refunded.</p>
       <p class="error" role="alert"></p>
       <div class="choices">
         <button class="button danger" type="button" data-confirm>Delete my account</button>
@@ -57,7 +62,11 @@ import { grades } from '../data/grades';
 
 <script>
   import { grades } from '../data/grades';
+  import { paymentsReady } from '../data/billing';
+  import { plans } from '../data/plans';
   import { closeAccount, closedUntil, inWords, leaveIfClosed } from '../lib/account';
+  import { askStripe, getBilling, openPortal } from '../lib/billing';
+  import { getPlan } from '../lib/plan';
   import { supabase } from '../lib/supabase';
 
   const status = document.querySelector<HTMLElement>('#status')!;
@@ -95,6 +104,34 @@ import { grades } from '../data/grades';
     return button;
   }
 
+  const nameOf = (id: string) => plans.find((plan) => plan.id === id)!.name;
+  const manage = account.querySelector<HTMLButtonElement>('.manage')!;
+  const planProblem = account.querySelector<HTMLElement>('#plan-problem')!;
+
+  async function showPlan() {
+    const line = account.querySelector('.plan')!;
+    if (!paymentsReady) {
+      line.textContent = `Your plan: ${nameOf(await getPlan())}`;
+      return;
+    }
+    // Back from Stripe's plan page: fetch any change now instead of waiting for it.
+    if (new URLSearchParams(location.search).has('billing')) await askStripe('refresh').catch(console.warn);
+    const billing = await getBilling();
+    line.textContent = `Your plan: ${nameOf(billing.plan)}`;
+    if (!billing.stripe) return;
+    account.querySelector('.renewal')!.textContent = billing.past_due
+      ? 'Your last payment did not go through. Choose Manage plan to update your card and keep your plan.'
+      : `${billing.cancels ? 'Ends' : 'Renews'} on ${inWords(new Date(billing.until!))}.`;
+    manage.hidden = false;
+    document.querySelector<HTMLElement>('.paying')!.hidden = billing.cancels;
+  }
+  manage.addEventListener('click', async () => {
+    planProblem.textContent = '';
+    manage.disabled = true;
+    await openPortal().catch(() => { planProblem.textContent = 'Your plan page could not be opened. Please try again.'; });
+    manage.disabled = false;
+  });
+
   async function show() {
     const linkFailed = new URLSearchParams(location.hash.slice(1)).has('error');
     const { data: { session } } = await supabase.auth.getSession();
@@ -105,6 +142,10 @@ import { grades } from '../data/grades';
     }
     await leaveIfClosed();
     account.querySelector('.email')!.textContent = `Logged in as ${session.user.email}`;
+    showPlan().catch((error) => {
+      console.warn(error);
+      planProblem.textContent = 'Your plan could not be loaded. Please refresh the page to try again.';
+    });
     account.hidden = false;
 
     const { data, error } = await supabase.from('students').select().order('created_at');
@@ -202,6 +243,9 @@ import { grades } from '../data/grades';
 <style>
   .narrow { max-width: 54rem; }
   #status, .email { margin-top: 0.75rem; color: var(--ink-soft); font-size: 1.125rem; }
+  .plan { min-height: 1.6em; margin-top: 0.25rem; font-size: 1.125rem; font-weight: 600; }
+  .renewal { color: var(--ink-soft); }
+  .manage { margin-top: 0.9rem; }
   #students { display: grid; gap: 1.25rem; margin-top: 2rem; }
   #students :global(section) { padding: clamp(1.4rem, 3.5vw, 2.25rem); border-radius: 1.5rem; background: var(--tint); }
   #students :global(h2) { font-size: 1.5rem; }

@@ -31,7 +31,7 @@ const total = course.units.flatMap((unit) => unit.lessons).length;
       {course.units.map((unit, u) => <a href={`#unit-${u + 1}`}>{unit.title}</a>)}
     </nav>
     <div class="extras">
-      <a href="/pricing/" data-upgrade="video">Watch video lessons</a>
+      <a href="/pricing/" data-upgrade="video" data-free-only>Watch video lessons</a>
       <a href="/book/" data-upgrade="tutor">Get help from a tutor</a>
     </div>
   </aside>

@@ -2,6 +2,12 @@
 
 ## Booking and payment
 
+**Tutoring booking (built December 28, 2026).** `/book/` is for logged-in people with a confirmed email: fill in details, choose a time on the owner's Calendly (embedded), pay through Stripe at their plan's price, and then the owner is emailed. It all runs in `supabase/functions/stripe/index.ts` with the secrets `CALENDLY_LINK`, `SMTP_USER` and `SMTP_PASSWORD`. One booking every 15 minutes for each account. The email is sent once for each payment (`tutoring_claim` in `schema.sql`). Refunds are made by hand in Stripe. Calendly's free plan cannot tie a booking to a payment, so the owner checks that each paid email has a booking, and cancels bookings nobody paid for.
+
+**Owner's decisions:** $9.99 per 30 minutes, 12% off with Pro and 24% off with Premium (`plans.ts`). Full refund if cancelled at least 24 hours before; none for later cancellations, missed sessions or lateness. If the tutor cancels, the family chooses a refund or a new time. An adult must be there for anyone under 18.
+
+**Scheduling is Calendly**, chosen by the owner so they can block out dates. It replaces the Cal.com plan below.
+
 Use a Cal.com booking page embedded in `/book/`, with the owner's Stripe account connected inside Cal.com. The site never handles card details, and there is no booking code to maintain.
 
 **Flow:** choose session type → choose time → enter details → pay → confirmation email to both sides.
@@ -57,7 +63,7 @@ Calculus 2 (`calculus-2`) was built the same way: 9 units and an extension, 57 l
 - At 0, no new question can be answered until more arrive or the person has a paid plan. A question already under way can be finished. Reading lessons are never blocked.
 - `answer_question` and `finish_quiz` in `schema.sql` do all of this. The browser cannot write shards, answers or scores. `site/src/lib/shards.ts` calls them, `ShardCount.astro` is the counter in the top right of My learning, Courses, Plans, My account and lessons only (owner's choice; the quiz shows its own count), and `ShardPanel.astro` explains it.
 - Lesson files still contain the answers, so a technical person could look them up. That is accepted for practice quizzes.
-- **When Stripe works:** make `answer_question` skip shards for paid plans, and hide the counter for them. Until then nobody can buy a plan, so waiting is the only way to get more.
+- Paid plans never use shards: the database checks the plan, and the counter, panel and tour stop are hidden. Until Stripe works nobody can buy a plan, so on Free waiting is the only way to get more.
 
 **Welcome tour** (`Tour.astro`): opens once for each login, on My learning or My account, and again from My account. It can be skipped at every stop, and ends with a small mention of the paid plans. Add a stop only when its page works. Tutoring is left out until booking works.
 
@@ -89,12 +95,12 @@ Each lesson is one file, so the explanation and its practice questions cannot di
 
 ## Subscriptions and premium videos
 
-There are three tiers: Free, Pro, and Premium. Pro and Premium can be paid monthly or yearly, in US dollars, through Stripe. `site/src/data/plans.ts` holds the prices and features. **All of them are placeholders** the owner will change:
+There are three tiers: Free, Pro, and Premium. Pro and Premium can be paid monthly or yearly, in US dollars, through Stripe. `site/src/data/plans.ts` holds the prices and features. The owner chose these prices on December 27, 2026. The feature lists are still placeholders. The owner runs other businesses on Stripe, so this one needs its own Stripe account:
 
 | Tier | Monthly | Yearly |
 |---|---|---|
-| Pro | $9.99 | $99.99 |
-| Premium | $12.99 | $120.99 |
+| Pro | $12.99 | $120.99 |
+| Premium | $19.99 | $199.99 |
 
 Stripe needs one product for each paid tier, with four prices in total. The server chooses the price from the plan and billing names. Never accept an amount from the browser. Before taking payment, show the amount, that it renews automatically, and how to cancel. "Premium content" below means anything only paying members can open.
 
@@ -105,7 +111,7 @@ The sign-up form is `SignupForm.astro`, and its choices are in `site/src/data/pr
 - Stripe tells a Supabase function about each payment. That function, and nothing else, records which plan a person has.
 - Tutoring sessions are paid for separately through Cal.com.
 
-**Video and tutor buttons:** add `data-upgrade="video"` or `data-upgrade="tutor"` to a link. People without the right plan get `UpgradeDialog.astro`, which offers the plans page. Others follow the link. They are on the first page of a lesson (video), after its quiz (tutor), and on grade pages with lessons. The owner does not want them on My account. When videos exist, change the video links from `/pricing/` to the video. When Stripe works, make `currentPlan()` in `plans.ts` return the real plan.
+**Video and tutor buttons:** add `data-upgrade="video"` or `data-upgrade="tutor"` to a link. People without the right plan get `UpgradeDialog.astro`, which offers the plans page. Others follow the link. They are above a lesson's page numbers (video, only when that lesson has one), after its quiz (tutor), and on grade pages with lessons. The owner does not want them on My account. Paid plans do not see the link on grade pages (`data-free-only`), because their videos are inside the lessons.
 
 **Rules that keep premium content private**
 - The website is made of public files, so hiding a premium video with code on the page does not protect it. Never put premium video links, lesson text, or answers in the built site.
@@ -114,7 +120,33 @@ The sign-up form is `SignupForm.astro`, and its choices are in `site/src/data/pr
 - Decide access from the server's record, never from the browser or the page shown after checkout.
 - The Stripe function must verify Stripe's signature and handle the same message arriving twice.
 
-**Database table:** `subscriptions` with `user_id`, `plan`, `status`, `current_period_end`, `stripe_customer_id`, `stripe_subscription_id`. People can read their own row and change none.
+**Database table:** `subscriptions` with `user_id`, `plan` (pro or premium), `ends_at` (empty means no end) and `updated_at`. No row means Free. The browser cannot open the table. It asks `my_plan()`, through `site/src/lib/plan.ts`. Plans paid through Stripe also fill in `stripe_subscription`, `paid_until`, `cancels` and `past_due`. `stripe_customers` links each account to its Stripe customer. No card details are stored.
+
+**How payment works**
+- `supabase/functions/stripe/index.ts` is the payment service. The owner pastes it into Supabase as an Edge Function named `stripe`, with Verify JWT off, and saves two secrets there: `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. After changing the file, it must be pasted and deployed again.
+- `/checkout/` shows our own summary beside Stripe's form, colored to match the site. Buttons appear only when `publishableKey` in `site/src/data/billing.ts` is filled in.
+- The service never trusts the browser or the content of a message. It asks Stripe for the current state and saves it with `save_stripe_plan`. The page after paying shows success only when the database has the plan.
+- It compares each price with Stripe before charging. Prices are in `plans.ts` and in the service, and a test keeps them equal. A new price needs a new Stripe price ID.
+- Members change plan, change card and cancel on Stripe's own page, through Manage plan on My account. Upgrades are charged at once for the time left. Downgrades and cancellations wait for the end of the paid time.
+- A failed renewal keeps the plan for 14 days. Closing an account first stops the plan from renewing.
+- **Going live:** Stripe's live mode has its own price IDs, publishable key, secret key and webhook secret. Remove test rows from `subscriptions` and `stripe_customers` first.
+
+**Lesson assistant (Pro and Premium), named Danny.** An AI that answers questions in a box floating in the bottom-left corner of each lesson (the calculator has the bottom right). The box can be dragged by its title bar and resized by its edges and corners, between 288×352 and 560×720 pixels (keyboard: arrows on the grip button move it, Shift with arrows resizes it), and shows moving dots while Danny thinks. The owner decided on December 28, 2026: students type questions that are not saved, Claude Sonnet 5.6 answers, and questions are paid for with tokens (below).
+- `Assistant.tsx` is the panel and `supabase/functions/assistant/index.ts` is the service. The owner pastes the service into Supabase as an Edge Function named `assistant`, with Verify JWT off, and saves `ANTHROPIC_API_KEY` there. After changing the file, deploy it again.
+- **Tokens** (owner's choice): 2,000 a month with Premium and 1,000 with Pro, not carried over. Only Premium earns more (tokens already earned stay usable on Pro). Finishing every lesson of a unit in the registered grade earns 50 more, once, kept until used. One token is about 0.1 cent of API cost, worked out in `tokensFor` in the service, so a typical question is roughly 12. `assistant_take` sets aside up to 40 and `assistant_settle` charges the real cost. A question that gets no answer costs nothing. `award_tokens` in `schema.sql` pays out, and maps `calculus-*` courses to college.
+- Only counts are stored. Never save or log what a student types or what is answered.
+- The service reads the lesson from the database, not from the browser. Its instructions keep it to the lesson's math and questions about this website, refuse personal ones, stop it giving quiz answers, and tell a child in trouble to find a trusted adult.
+- Server-side fallback is on, so another Claude model answers if the safety check wrongly declines a question.
+- Anthropic's rules for products children use: say it is an AI, add safeguards, follow children's privacy law and say so publicly.
+- **Before real families use it:** the children's privacy review, including how long Anthropic keeps what is sent, and whether there must be a way to report a bad answer.
+
+**Giving someone a plan by hand:** in Supabase's SQL editor, run `select public.set_plan('person@example.com', 'pro');` with `pro`, `premium` or `free`. The website cannot run it.
+
+**Videos** are on Bunny Stream (owner's choice). The owner wants the written lesson unchanged, with "Watch the lesson" above the page numbers (`WatchLesson.tsx`). It stays there while pages change.
+- `private/videos.json` lists which video belongs to which lesson. After adding some, run `npm run lessons`, and the owner runs the `videos` file in Supabase. Lessons without a video show no button.
+- `watch_video` in `schema.sql` checks the plan, then signs a player link that lasts 4 hours. Bunny's embed view token authentication must stay on, or the links work without a token.
+- The token key is encrypted in Supabase's Vault. The owner saves it with `select public.set_video_key('...');`. It must never be in the code or the chat.
+- Before launch: add the domain under Allowed domains in Bunny, decide whether to protect direct video files too, and cover Bunny's player in the privacy policy, because children's devices connect to it.
 
 **Managing users:** begin with the Supabase and Stripe dashboards. Build an admin page only when the owner knows what they need that those do not offer.
 
@@ -129,7 +161,7 @@ Free resources work without an account. Lessons need a login. Accounts also save
 **Children's privacy**
 - Only a parent or guardian creates an account for a child, with their own email.
 - For each child store a nickname, age, grade, practice results, and the optional sign-up answers: main course, goal, confidence, ways of learning, and weekly time. Use them only to personalize learning, never for advertising. Tell parents not to use a full name.
-- Never collect a child's email, photo, birthday, school, location, or free-text messages.
+- Never collect a child's email, photo, birthday, school, location, or free-text messages. One exception, chosen by the owner: questions typed to the lesson assistant are sent to Anthropic to be answered and are not saved by the site.
 - No advertising or tracking across sites. Do not use analytics on account or practice pages.
 - Parents can see, download, and delete everything themselves.
 - A checkbox saying "I am the parent" may not count as verifiable consent under COPPA. The consent method, privacy policy, and retention period need review by a qualified adviser before accounts go live. This blocks the launch of accounts, not the rest of the site.
@@ -156,7 +188,7 @@ Free resources work without an account. Lessons need a login. Accounts also save
 - Test with two parent accounts that neither can read or change the other's data.
 - **Closing an account:** My account has "Delete account". The account is locked at once by the database rules, and every device is logged out. For 14 days it can be reopened at `/restore/`, but only after logging in with a code or link from the account's email. A password alone is refused. After that an hourly job (`pg_cron`, in `schema.sql`) deletes the login, students, and progress for good.
 - When tokens exist: the email stays taken for the 14 days, but someone can sign up fresh afterward or use another email. Do not give free tokens just for signing up.
-- When Stripe exists: closing an account must also cancel the plan, and the customer details held by Stripe need their own deletion.
+- Closing an account also stops the plan from renewing. The customer details held by Stripe still need their own deletion.
 - Supabase's own login records and backups can keep an email address for a while longer. The privacy policy must say so, after the adviser checks it.
 
 **Signed-out progress** stays in the browser, using lesson IDs and scores only. When a parent signs in, offer to add it to a child they choose.
