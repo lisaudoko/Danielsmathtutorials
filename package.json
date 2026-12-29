@@ -1,4 +1,1 @@
-{"name":"daniel-tutorial-pep","version":"1.0.0","private":true,"type":"commonjs","main":"server.js",
- "scripts":{"start":"node server.js","test":"node test/api.test.js && node test/questions.test.js"},
- "engines":{"node":">=20"},
- "dependencies":{"@electric-sql/pglite":"^0.3.0","express":"^5.1.0","pg":"^8.13.0"}}
+{"name":"daniel-tutorial-pep","version":"1.0.0","private":true,"type":"commonjs","main":"server.js","scripts":{"start":"node server.js","test":"node test/api.test.js && node test/questions.test.js && node test/supabase.test.js"},"engines":{"node":">=20"},"dependencies":{"@electric-sql/pglite":"^0.3.0","express":"^5.1.0","nodemailer":"^11.4.1","pg":"^8.13.0"}}

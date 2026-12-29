@@ -90,7 +90,7 @@ async function tutorPage(tab){const o={tab:tab==='days'?'days':''};let d;try{d=a
   ${ref.length?`<h2>Refunds to send</h2>${ref.map(r=>`<section class="card"><p>${who(r)}: ${esc(r.topic)}</p><p><b>${jd(r.fee)}</b></p><button class="btn small" data-do="refunded|${r.id}">Mark as refunded</button></section>`).join('')}`:''}`,o);
   run_('[data-w]',(f,r)=>({do:'reply',reply:f.reply.value,link:f.link.value,...(r.kind==='task'?{marks:TASKS.find(z=>z.id===r.task).parts.map((_,i)=>+f['m'+i].value)}:{})}),'Sent.');declines();clicks()}
 // ---------- offline ----------
-if(LIVE_MODE()&&'serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+if(LIVE_MODE()&&'serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 function LIVE_MODE(){return!!(window.DT&&window.DT.mode==='live')}
 const netNote=()=>LIVE&&S.offline()?'<p class="demo">You are offline. Lessons, practice and tests still work, and your results will be sent when you reconnect.</p>':'';
 S.kicked=()=>{me={role:null};kid=null;run=null;clearInterval(tick.t);location.hash='#/login/student';setTimeout(()=>msg('This login is now being used on another device. Log in again to use it here.',1),300)};

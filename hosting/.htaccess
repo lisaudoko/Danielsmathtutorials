@@ -1,0 +1,26 @@
+DirectoryIndex index.html
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # A rewrite file here replaces the main site's, so ask for https again.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  RewriteRule ^api/ relay.php [L]
+</IfModule>
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=0, s-maxage=0, must-revalidate"
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "DENY"
+  Header set Referrer-Policy "same-origin"
+  Header set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header set Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'"
+</IfModule>
+# Answers from the server are one family's own. Nothing may keep a copy.
+<Files "relay.php">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "private, no-store"
+  </IfModule>
+</Files>
+<Files "relay-key.php">
+  Require all denied
+</Files>

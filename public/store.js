@@ -2,7 +2,7 @@
 const today=()=>new Date(Date.now()-5*36e5).toISOString().slice(0,10); // Jamaica date
 const dayAdd=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
 const live=()=>{
-  const call=async(m,u,b)=>{let r;try{r=await fetch('/api'+u,{method:m,credentials:'same-origin',headers:b?{'content-type':'application/json'}:{},body:b?JSON.stringify(b):undefined})}catch(e){throw Error('No connection. Check your internet and try again.')}
+  const call=async(m,u,b)=>{let r;try{r=await fetch('api'+u,{method:m,credentials:'same-origin',headers:b?{'content-type':'application/json'}:{},body:b?JSON.stringify(b):undefined})}catch(e){throw Error('No connection. Check your internet and try again.')}
     const j=await r.json().catch(()=>({}));if(!r.ok){const e=Error(j.error||'Something went wrong. Please try again.');e.status=r.status;throw e}return j};
   const pend=[];let busy=0,timer;
   const LS='dt-pend';let who='';

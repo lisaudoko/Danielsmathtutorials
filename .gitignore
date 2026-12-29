@@ -1,3 +1,5 @@
 node_modules/
 data/
 .env
+# Built for Supabase and Hostinger. It holds a private key.
+dist/
