@@ -5,10 +5,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import { business } from '../data/business';
 import { auth } from '../data/auth';
 ---
-<BaseLayout title={`Privacy Policy | ${business.name}`} description="What we collect, why, and your choices." draft="A lawyer has not reviewed this policy yet.">
+<BaseLayout title={`Privacy Policy | ${business.name}`} description="What we collect, why, and your choices.">
   <div class="wrap narrow prose">
     <h1>Privacy Policy</h1>
-    <p>Draft of December 28, 2026.</p>
+    <p>Last updated December 29, 2026.</p>
     <p>{business.name} offers math lessons and online tutoring to students in the United States. This page says what we collect, why, and what you can do about it. Questions go to <a href={`mailto:${business.email}`}>{business.email}</a>.</p>
 
     <h2>What we collect</h2>

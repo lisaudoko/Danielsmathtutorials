@@ -1,5 +1,6 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#17100d);--ink:light-dark(#21140f,#fbeee4);--mut:light-dark(#6b5850,#c3aca0);--soft:light-dark(#fff4d3,#2a1c16);--line:light-dark(#e6d9cf,#47342b);--red:light-dark(#bf2c17,#ff8a70);--btn:#bf2c17}
 *{box-sizing:border-box;min-width:0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif}
 main{max-width:440px;margin:auto;padding:20px 16px 48px}
 h1{font-size:28px;line-height:1.15;margin:18px 0 8px}h2{font-size:20px;margin:28px 0 4px}
