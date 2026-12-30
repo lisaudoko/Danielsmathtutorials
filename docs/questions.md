@@ -53,7 +53,7 @@ Answer: daniel@danielsmathtutorials.com. No phone number for now.
 
 **6. Who does the tutoring, and what is their real background?** Include experience, qualifications, and why they teach. Is the old story about finding math hard at school true?
 Default: describe how the tutoring works and make no personal claims.
-Answer:
+Answer: Daniel Udoko. An honors student in electrical engineering at Penn State who started college full time at 14 and has tutored elementary through college students for several years. The full wording is on the About page. A photo will follow.
 
 **7. Do you have a photo of the tutor you would like to use?**
 Default: no photo. Do not use a stock photo as if it were the tutor.

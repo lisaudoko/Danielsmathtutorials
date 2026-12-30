@@ -1,42 +1,118 @@
 ---
-import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import Values from '../components/Values.astro';
-import classroom from '../assets/classroom.jpg';
+import { ackeePrep } from '../data/ackeePrep';
+import { pep } from '../data/pep';
+
+const offers = [
+  { title: 'One-to-one attention', text: 'The session is about your questions, at your pace.' },
+  { title: 'A plan that fits you', text: 'Daniel starts with what you already know and builds from there.' },
+  { title: 'Clear steps', text: 'You learn how to work out the answer, so you can do the next one yourself.' },
+  { title: "Help with what's due now", text: 'Bring your homework, class notes or upcoming test.' },
+  { title: 'Materials to keep learning', text: 'Lessons, workbooks and quizzes come with your tutoring.' },
+  { title: 'A tutor who is still a student', text: 'Ask anything, as many times as you need.' },
+];
 ---
 <BaseLayout
   title="About | Daniel's Math Tutorials"
-  description="Meet Daniel and learn how he teaches math."
+  description="Meet Daniel Udoko, the tutor behind Daniel's Math Tutorials, and see how he teaches."
 >
   <div class="wrap stack">
-    <div class="page-head">
-      <h1>About Daniel's Math Tutorials</h1>
-      <p>Math teaching for students from kindergarten through college.</p>
+    <div class="intro">
+      <div class="page-head">
+        <h1>Meet Daniel Udoko</h1>
+        <p>He started college full time at 14. Now he helps students feel confident with math.</p>
+      </div>
+      <p>Daniel was five when a psychologist first identified him as intellectually gifted, and testing at age ten confirmed it. By 14, he was a full-time college student.</p>
+      <p>Today he is an honors student in electrical engineering at Penn State, where he uses advanced math in his own coursework. He also founded Daniel's Math Tutorials, Daniel's Tutorial and NexGen Optimize, a web and app development company.</p>
+      <p>What helps Daniel as a tutor is that he understands how people learn. He has spent several years tutoring students from elementary school through college. He finds the step where a student got lost, explains it in plain language, and works through it with them until it makes sense.</p>
+      <p><a class="button" href="/book/">Book a session with Daniel</a></p>
     </div>
-    <section class="story">
-      <Image src={classroom} widths={[640, 1100]} sizes="(min-width: 56rem) 36rem, 100vw" alt="Students in a lecture hall watching a teacher work through calculus on chalkboards" />
-      <div>
-        <h2>Hi, I'm Daniel</h2>
-        <p>I'm a math tutor, and I enjoy helping students find out that math can make sense.</p>
-        <p>My goal is to help you understand the math, feel confident using it, and enjoy it along the way.</p>
-      </div>
+
+    <section aria-labelledby="offers-title">
+      <h2 id="offers-title">What you get with Daniel</h2>
+      <dl>
+        {offers.map((offer) => <div><dt>{offer.title}</dt><dd>{offer.text}</dd></div>)}
+      </dl>
     </section>
-    <Values title="My teaching values" />
-    <section class="next">
-      <h2>Ready to get started?</h2>
-      <div>
-        <a class="button" href="/book/">Book tutoring</a>
-        <a class="button quiet" href="/resources/">Free resources</a>
-      </div>
+
+    <div class="columns">
+      <section aria-labelledby="math-title">
+        <h2 id="math-title">Math with Daniel</h2>
+        <ul>
+          <li>Elementary, middle and high school math</li>
+          <li>Algebra and trigonometry</li>
+          <li>Calculus 1 and 2</li>
+          <li>Vectors</li>
+          <li>Differential equations and more</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="materials-title">
+        <h2 id="materials-title">Practice materials</h2>
+        <p>Practice is what makes math stick. Our materials are included with tutoring, or you can use them on their own and study at your own pace. They include:</p>
+        <ul>
+          <li>Lessons that explain each topic step by step</li>
+          <li>Student workbooks with plenty of practice problems</li>
+          <li>Practice quizzes that show what you know and what needs more work</li>
+          <li>Review materials to help you prepare for exams</li>
+        </ul>
+        <p>You can print our <a href="/resources/">free resources</a> now, and more worksheets are coming.</p>
+        <p><a class="button quiet" href="/lessons/">See the courses</a></p>
+      </section>
+    </div>
+
+    <section aria-labelledby="subjects-title">
+      <h2 id="subjects-title">More subjects at Daniel's Tutorial</h2>
+      <ul>
+        <li>Sciences: biology, chemistry and physics</li>
+        <li>English language arts: reading, writing, grammar and vocabulary</li>
+      </ul>
+      <p>Don't see your subject? <a href="/contact/">Ask us</a>, and we'll tell you if we have a tutor for it.</p>
+    </section>
+
+    {(pep.show || ackeePrep.show) && (
+      <section aria-labelledby="exams-title">
+        <h2 id="exams-title">Preparing for Caribbean exams?</h2>
+        <p>Our online study programs have lessons, practice questions and timed tests.</p>
+        <ul>
+          {pep.show && <li><strong>PEP, Grades 4 to 6:</strong> Mathematics, Language Arts and Ability Test</li>}
+          {ackeePrep.show && <li><strong>CSEC:</strong> Mathematics, English A, Biology, Chemistry, Physics, Social Studies and Principles of Business</li>}
+          {ackeePrep.show && <li><strong>CAPE:</strong> Pure and Applied Mathematics, Biology, Chemistry, Physics, Economics, Management of Business, Communication Studies and Caribbean Studies</li>}
+          {ackeePrep.show && <li><strong>A Level:</strong> Mathematics</li>}
+        </ul>
+        <p class="actions">
+          {pep.show && <a class="button quiet" href="/pep/">PEP exam prep</a>}
+          {ackeePrep.show && <a class="button quiet" href="/ackeeprep/">CSEC, CAPE and A Level prep</a>}
+        </p>
+      </section>
+    )}
+
+    <section aria-labelledby="anywhere-title">
+      <h2 id="anywhere-title">Learn from anywhere</h2>
+      <p>Daniel works online with students across the United States and around the world.</p>
+      <p>Whether your child is falling behind, aiming for an A or ready to move ahead, Daniel will start from where they are. College students are welcome too.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="next-title">
+      <h2 id="next-title">Ready for it to make sense?</h2>
+      <p>Tell Daniel what you're working on, and he'll help you take the next step.</p>
+      <p><a class="button" href="/book/">Book a session with Daniel</a></p>
     </section>
   </div>
 </BaseLayout>
 
 <style>
-  .story { display: grid; gap: 2rem 3rem; align-items: center; }
-  .story img { border-radius: var(--radius); }
-  .story p { margin-top: 1rem; font-size: 1.125rem; }
-  .next { text-align: center; }
-  .next div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; margin-top: 1.5rem; }
-  @media (min-width: 56rem) { .story { grid-template-columns: 1.1fr 1fr; } }
+  .intro > p, section > p, ul { margin-top: 1rem; }
+  ul { max-width: 65ch; padding-left: 1.25rem; }
+  li + li { margin-top: 0.4rem; }
+  dl { display: grid; gap: 1.75rem 3rem; margin: 1.5rem 0 0; }
+  dt { font-size: 1.2rem; font-weight: 700; }
+  dd { margin: 0.25rem 0 0; color: var(--ink-soft); }
+  .columns { display: grid; gap: 3rem 4rem; align-items: start; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+  @media (min-width: 40rem) { dl { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 58rem) {
+    dl { grid-template-columns: 1fr 1fr 1fr; }
+    .columns { grid-template-columns: 1fr 1.6fr; }
+  }
 </style>
