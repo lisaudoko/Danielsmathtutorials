@@ -36,7 +36,7 @@ document.addEventListener('submit', async e => {
       const out = await api(url, body);
       if (url === '/api/signup') { form.hidden = true; say('Check your email for a link. It works for 24 hours.'); }
       else if (url === '/api/password/forgot') { form.hidden = true; say('If that email has an account, a link is on its way. It works for one hour.'); }
-      else location.href = out.role === 'parent' ? 'family.html' : out.role === 'tutor' ? 'tutor.html' : '/';
+      else location.href = out.role === 'parent' ? 'family.html' : out.role === 'tutor' ? 'tutor.html' : './';
     }
   } catch (err) { say(err.message); }
   button.disabled = false;
