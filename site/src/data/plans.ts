@@ -37,7 +37,7 @@ export const plans: Plan[] = [
     summary: 'Video lessons and extra practice to learn on your own.',
     price: { monthly: 1299, yearly: 12099 },
     action: 'Choose Pro',
-    features: ['Everything in Free', 'Quizzes with no shard limit', 'All video lessons', 'Extra practice sets with worked solutions', 'Every worksheet and answer key', 'Progress reports', `${tutoring.percentOff.pro}% off one-on-one tutoring`],
+    features: ['Everything in Free', 'Quizzes with no shard limit', 'All video lessons', 'Danny, an AI math assistant in lessons, with 1,000 tokens a month (longer answers use more)', 'Extra practice sets with worked solutions', 'Every worksheet and answer key', 'Progress reports', `${tutoring.percentOff.pro}% off one-on-one tutoring`],
   },
   {
     id: 'premium',
@@ -45,7 +45,7 @@ export const plans: Plan[] = [
     summary: 'Everything in Pro, plus help from a tutor.',
     price: { monthly: 1999, yearly: 19999 },
     action: 'Choose Premium',
-    features: ['Everything in Pro', 'Monthly live group Q&A', 'Send in questions for a tutor to answer', 'Test prep study plans', `${tutoring.percentOff.premium}% off one-on-one tutoring`],
+    features: ['Everything in Pro', '2,000 tokens a month for Danny, the AI math assistant', 'Earn 50 more tokens for each unit you finish in your grade', 'Send in questions for a tutor to answer', 'Test prep study plans', `${tutoring.percentOff.premium}% off one-on-one tutoring`],
   },
 ];
 

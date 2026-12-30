@@ -50,6 +50,13 @@ test('the floating assistant stays within its size limits and on the screen', ()
   expect(fit({ ...start, width: 560 }, 280, 600)).toMatchObject({ x: 8, width: 264 });
 });
 
+test('the plans advertise the tokens the database gives', () => {
+  const listed = (id: string) => plans.find((plan) => plan.id === id)!.features.join(' | ');
+  expect(listed('pro')).toContain('1,000 tokens a month');
+  expect(listed('premium')).toContain('2,000 tokens a month');
+  expect(listed('premium')).toContain('Earn 50 more tokens');
+});
+
 test('no secret key is in the code', () => {
   expect(service).not.toMatch(/(sk|rk)_(test|live)_|whsec_\w/);
   expect(publishableKey).toMatch(/^(pk_\w+)?$/);

@@ -87,4 +87,5 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 - [ ] Every test listed under subscriptions in `features.md`
 - [x] Lesson assistant for Premium built and tested against a stand-in
 - [ ] Owner gets an Anthropic key and deploys the assistant, then its answers are checked for math and safety
-- [ ] Children's privacy review covers the assistant, then it is listed under Premium in `plans.ts`
+- [x] Assistant and tokens listed under Pro and Premium in `plans.ts` (the owner asked for this before the privacy review)
+- [ ] Children's privacy review covers the assistant
