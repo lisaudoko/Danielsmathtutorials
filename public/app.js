@@ -22,7 +22,7 @@ const aiOff=()=>({out:`<p>Sign in to use it. Children use the login code from a 
  parent:'<p>Your child uses it from their own sign-in. You switch it on for them in <a href="family.html">My students</a>.</p>',
  adult:'<p>It is not available on your account yet.</p>'})[kind()];
 const accountTop=()=>{const k=kind(),links=`<p class="sm"><a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>${k==='parent'||k==='adult'?' · <a href="delete.html">Delete my account</a>':''}</p>`;
- if(k==='out')return `<p>You are not signed in. Your progress is saved in this browser only.</p>${signBtns}${links}`;
+ if(k==='out')return `<p>You are not signed in.</p>${signBtns}${links}`;
  return `<p>${me.firstName?`Signed in as <b>${E(me.firstName)}</b>.`:'You are signed in.'}</p><div class="row" style="margin:14px 0">${k==='parent'?'<a class="btn go" href="family.html">My students</a>':''}<a class="btn" href="signin.html">Sign out or switch user</a></div>${links}`};
 const planText=()=>{const k=kind(),plan=`Plan: <b>${prem()?'Premium':'Free'}</b>.`;
  if(k==='out')return '<p>Sign in to use Daniel’s AI assistant.</p><button data-go="plans">See plans and prices</button>';
