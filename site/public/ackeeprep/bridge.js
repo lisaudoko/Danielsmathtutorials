@@ -87,5 +87,5 @@
 
   const sample = async () => (await getMe()).ai ? ask : null;
 
-  self.claude = { use: async name => name === 'db' ? db : name === 'user' ? user : name === 'sample' ? sample() : null };
+  self.claude = { use: async name => name === 'db' ? db : name === 'user' ? user : name === 'me' ? getMe() : name === 'sample' ? sample() : null };
 })();
