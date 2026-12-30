@@ -1,0 +1,24 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Accounts work only on the address without www.
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+  # A rewrite file here replaces the main site's, so ask for https again.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+  RewriteRule ^api/ relay.php [L]
+</IfModule>
+# The main site lets its host keep pages for a week. Ackee Prep pages must be rechecked, so updates appear.
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=0, s-maxage=0, must-revalidate"
+</IfModule>
+# Answers from the server are one person's own. Nothing may keep a copy, whatever the main site says.
+<Files "relay.php">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "private, no-store"
+  </IfModule>
+</Files>
+<Files "relay-key.php">
+  Require all denied
+</Files>
