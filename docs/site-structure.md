@@ -9,6 +9,7 @@
 /lessons/grade-3/fractions/   One lesson: explanation, example, practice
 /resources/                   Free printable charts and worksheets
 /resources/addition-worksheet/  One resource
+/worksheets/calculus-2/1/      Graded unit worksheet (paid plans; Unit 1 free)
 /book/                        How tutoring works, then calendar and payment
 /pricing/                     Free and paid plans
 /ackeeprep/                   The Ackee Prep website (plain files in site/public/ackeeprep/)

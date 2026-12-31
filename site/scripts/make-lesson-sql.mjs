@@ -4,6 +4,8 @@
 // editor refuses very long scripts.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
+import { courseGrades, publish } from './worksheet-format.mjs';
+
 const root = new URL('../../private/', import.meta.url);
 const out = new URL('supabase/', root);
 const limit = 230_000;
@@ -42,6 +44,28 @@ for (const course of readdirSync(new URL('lessons/', root))) {
   parts.forEach((rows, i) => write(
     `${course}${parts.length > 1 ? `-part-${i + 1}` : ''}`,
     `-- ${course}: ${rows.length} lessons\ninsert into public.lessons (grade, id, content) values\n${rows.join(',\n')}\non conflict (grade, id) do update set content = excluded.content, updated_at = now();\n`,
+  ));
+}
+// Worksheets: one file for each course, split like the lessons.
+const sheets = new URL('worksheets/', root);
+for (const course of existsSync(sheets) ? readdirSync(sheets) : []) {
+  const grade = courseGrades[course];
+  if (!grade) throw new Error(`worksheet-format.mjs: give the grade of ${course} in courseGrades`);
+  const parts = [[]];
+  let size = 0;
+  for (const file of readdirSync(new URL(`${course}/`, sheets)).filter((name) => name.endsWith('.mjs'))) {
+    const { default: sheet } = await import(new URL(`${course}/${file}`, sheets));
+    const row = `  (${quote(course)}, ${quote(file.replace('.mjs', ''))}, ${quote(grade)}, ${quote(JSON.stringify(publish(sheet)))}::jsonb)`;
+    if (size + row.length > limit) {
+      parts.push([]);
+      size = 0;
+    }
+    parts.at(-1).push(row);
+    size += row.length;
+  }
+  parts.forEach((rows, i) => write(
+    `${course}-worksheets${parts.length > 1 ? `-part-${i + 1}` : ''}`,
+    `-- ${course}: ${rows.length} unit worksheets\ninsert into public.worksheets (course, unit, grade, content) values\n${rows.join(',\n')}\non conflict (course, unit) do update set grade = excluded.grade, content = excluded.content, updated_at = now();\n`,
   ));
 }
 write('videos', `-- ${videoRows.length} lesson videos, from private/videos.json\ninsert into public.videos (grade, lesson, library, video) values\n${videoRows.join(',\n')}\non conflict (grade, lesson) do update set library = excluded.library, video = excluded.video;\n`);

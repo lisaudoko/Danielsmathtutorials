@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import WorksheetView from '../../../components/worksheet/WorksheetView';
+import { courses, unitId } from '../../../data/courses';
+
+// The page holds only the titles. The questions are loaded after login and are
+// never written into this file.
+export function getStaticPaths() {
+  return courses.filter((course) => course.worksheets).flatMap((course) =>
+    course.units.map((unit, i) => ({
+      params: { course: course.slug, unit: unitId(unit) },
+      props: { course, unit, place: i + 1 },
+    })),
+  );
+}
+
+const { course, unit, place } = Astro.props;
+---
+<BaseLayout
+  title={`${unit.title} worksheet | ${course.name} | Daniel's Math Tutorials`}
+  description={`${course.name} ${unit.label} worksheet: ${unit.title}. Practice sets, quizzes and skill clinics with instant marking.`}
+  draft="Accounts are new and still being tested."
+>
+  <div class="wrap narrow">
+    <a class="back" href={`/lessons/${course.slug}/#unit-${place}`}>Back to {course.name}</a>
+    <p class="number">{unit.label} worksheet</p>
+    <h1>{unit.title}</h1>
+    <WorksheetView client:only="react" course={course.slug} unit={unitId(unit)} grade={course.grade}>
+      <p slot="fallback">Loading worksheet...</p>
+    </WorksheetView>
+  </div>
+</BaseLayout>
+
+<style>
+  .narrow { max-width: 58rem; }
+  .back { display: inline-block; padding-block: 0.6rem; font-weight: 600; }
+  .number { margin-top: 0.75rem; color: var(--ink-soft); font-weight: 600; }
+  h1 { font-size: clamp(2rem, 1.5rem + 2vw, 2.9rem); }
+</style>

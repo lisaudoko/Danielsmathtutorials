@@ -24,6 +24,27 @@ const privateLessonPreview = {
   },
 };
 
+// The same for worksheets, which are kept as scripts so their answers can be tested.
+const privateWorksheetPreview = {
+  name: 'private-worksheet-preview',
+  configureServer(server) {
+    server.middlewares.use('/__private/worksheets', async (request, response) => {
+      const match = /^\/([a-z0-9-]+)\/(\d+|e)\.json$/.exec((request.url ?? '').split('?')[0]);
+      try {
+        if (!match) throw new Error('Not a worksheet address');
+        const file = new URL(`../private/worksheets/${match[1]}/${match[2]}.mjs`, import.meta.url);
+        // The time on the end makes an edited file be read again.
+        const { default: sheet } = await import(/* @vite-ignore */ `${file.href}?at=${Date.now()}`);
+        response.setHeader('Content-Type', 'application/json; charset=utf-8');
+        response.end(JSON.stringify(sheet));
+      } catch {
+        response.statusCode = 404;
+        response.end();
+      }
+    });
+  },
+};
+
 // The live host shows ackeeprep/index.html for /ackeeprep/. The preview needs telling.
 const ackeePrepPreview = {
   name: 'ackee-prep-preview',
@@ -41,5 +62,5 @@ export default defineConfig({
   devToolbar: { enabled: false },
   server: { host: 'localhost', port: 4321 },
   integrations: [react()],
-  vite: { plugins: [privateLessonPreview, ackeePrepPreview] },
+  vite: { plugins: [privateLessonPreview, privateWorksheetPreview, ackeePrepPreview] },
 });

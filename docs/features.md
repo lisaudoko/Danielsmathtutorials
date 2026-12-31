@@ -88,6 +88,16 @@ Each lesson is one file, so the explanation and its practice questions cannot di
 
 ## Worksheets
 
+### Unit worksheets (built December 30, 2026, Calculus 2 first)
+
+- Interactive pages at `/worksheets/<course>/<unit>/`, marked in the browser. Taken from the student workbooks only: the three practice sets, Quiz A and Quiz B, and the skill clinics. Written-answer items are left out because they cannot be marked automatically.
+- Pro and Premium open every unit. Free accounts open Unit 1 of the courses in their registered grade. The database enforces this (`worksheets` table in `schema.sql`). No shards are used.
+- Typed answers are accepted in any equivalent form (`site/src/lib/expression.ts`). Answers are saved on the device only, not in the account.
+- Content is in `private/worksheets/<course>/<unit>.mjs`. `npm test` works every computed answer out a second way. Worded multiple-choice answers must be re-solved by hand. `npm run lessons` makes the SQL.
+- To add a course: write its files, add its grade to `courseGrades` in `scripts/worksheet-format.mjs`, and set `worksheets: true` on it in `courses.ts`.
+
+### Printable worksheets (not built)
+
 - `scripts/make-worksheets.ts` turns each lesson's worksheet problems into two PDFs: problems, and answers with working.
 - US Letter paper, black on white, with a name line, topic, grade, and web address.
 - Use different problems from the on-page practice.

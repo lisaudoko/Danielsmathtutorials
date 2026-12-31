@@ -1,4 +1,5 @@
 ---
+import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import TutoringSteps from '../components/TutoringSteps.astro';
 import { auth } from '../data/auth';
@@ -6,6 +7,7 @@ import { paymentsReady } from '../data/billing';
 import { business } from '../data/business';
 import { grades } from '../data/grades';
 import { tutoring, tutoringPrice, usd } from '../data/plans';
+import daniel from '../assets/daniel.png';
 
 const topics = ['Addition and subtraction', 'Multiplication and division', 'Fractions and decimals', 'Geometry', 'Algebra', 'Word problems', 'Pre-Algebra', 'Pre-Calculus', 'Trigonometry', 'Something else'];
 ---
@@ -15,11 +17,14 @@ const topics = ['Addition and subtraction', 'Multiplication and division', 'Frac
   draft="Booking is still being tested. Payments are in test mode, so no real money is taken."
 >
   <div class="wrap">
-    <div class="page-head">
-      <h1>Book a tutoring session</h1>
-      <p>One-on-one math help online, built around what you are working on.</p>
-      <p>{usd(tutoringPrice('free'))} for {tutoring.minutes} minutes. Pro members pay {usd(tutoringPrice('pro'))} and Premium members {usd(tutoringPrice('premium'))}.</p>
-      <p>Cancel at least 24 hours before your session for a full refund. Later cancellations, missed sessions and late arrivals are not refunded. If we cancel, you choose a refund or a new time.</p>
+    <div class="top">
+      <div class="page-head">
+        <h1>Book a tutoring session</h1>
+        <p>One-on-one math help online, built around what you are working on.</p>
+        <p>{usd(tutoringPrice('free'))} for {tutoring.minutes} minutes. Pro members pay {usd(tutoringPrice('pro'))} and Premium members {usd(tutoringPrice('premium'))}.</p>
+        <p>Cancel at least 24 hours before your session for a full refund. Later cancellations, missed sessions and late arrivals are not refunded. If we cancel, you choose a refund or a new time.</p>
+      </div>
+      <Image class="photo" src={daniel} width={640} height={640} fit="cover" position="top" alt="Daniel Udoko" loading="eager" />
     </div>
     <div class="columns">
       <div class="booking" data-ready={String(auth.ready && paymentsReady)}>
@@ -239,6 +244,9 @@ const topics = ['Addition and subtraction', 'Multiplication and division', 'Frac
 </script>
 
 <style>
+  .top { display: grid; gap: 2rem 4rem; align-items: center; }
+  .photo { width: 100%; max-width: 20rem; height: auto; justify-self: center; border-radius: var(--radius); }
+  @media (min-width: 58rem) { .top { grid-template-columns: minmax(0, 1fr) 20rem; } }
   .columns { display: grid; gap: 2.5rem 4rem; margin-top: 2.75rem; }
   .booking { min-width: 0; }
   .panel .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
