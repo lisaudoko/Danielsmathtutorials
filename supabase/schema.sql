@@ -215,6 +215,33 @@ as $$
   );
 $$;
 
+-- Unit worksheets. Pro and Premium read all of them. Free accounts read only Unit 1
+-- of the courses in the grade their learner registered for.
+create table if not exists public.worksheets (
+  course text not null,
+  unit text not null,
+  grade text not null,
+  content jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (course, unit)
+);
+alter table public.worksheets enable row level security;
+revoke all on public.worksheets from anon, authenticated;
+grant select on public.worksheets to authenticated;
+drop policy if exists "People read the worksheets their plan includes" on public.worksheets;
+create policy "People read the worksheets their plan includes"
+  on public.worksheets for select to authenticated
+  using (
+    (select public.account_is_open())
+    and (
+      (select public.my_plan()) <> 'free'
+      or (
+        unit = '1'
+        and grade = (select s.grade from public.students s where s.account_id = (select auth.uid()) order by s.created_at limit 1)
+      )
+    )
+  );
+
 -- What My account and Plans show about the plan.
 create or replace function public.my_billing()
 returns jsonb

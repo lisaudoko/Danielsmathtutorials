@@ -2,7 +2,7 @@
 // A course as a stream of lesson cards. Every lesson opens in any order. The
 // first unfinished one is highlighted, so students are steered into order.
 // It is drawn without scripts, then the script below marks finished lessons.
-import { lessonNumber, type Course } from '../data/courses';
+import { lessonNumber, unitId, type Course } from '../data/courses';
 import SignupPrompt from './SignupPrompt.astro';
 
 interface Props {
@@ -44,7 +44,10 @@ const total = course.units.flatMap((unit) => unit.lessons).length;
             <p>{unit.label}</p>
             <h2 id={`unit-${u + 1}-title`}>{unit.title}</h2>
           </div>
-          <p class="tally">{unit.lessons.length} lessons</p>
+          <div class="right">
+            <p class="tally">{unit.lessons.length} lessons</p>
+            {course.worksheets && <a href={`/worksheets/${course.slug}/${unitId(unit)}/`}>Unit worksheet</a>}
+          </div>
         </header>
         <ol>
           {unit.lessons.map((lesson, i) => (
@@ -150,6 +153,8 @@ const total = course.units.flatMap((unit) => unit.lessons).length;
   header p { color: var(--ink-soft); font-weight: 600; }
   header h2 { font-size: clamp(1.4rem, 1.2rem + 1vw, 1.85rem); }
   .tally { flex: none; }
+  .right { flex: none; text-align: right; }
+  .right a { display: inline-block; padding-top: 0.5rem; font-weight: 600; }
   .complete .tally { color: var(--green); }
 
   ol { margin: 0; padding: 0; list-style: none; }

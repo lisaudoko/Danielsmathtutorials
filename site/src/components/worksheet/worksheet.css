@@ -1,0 +1,19 @@
+/* Builds on lesson.css, which draws the question cards. */
+.worksheet nav { display: grid; gap: 1rem; margin-bottom: 1.5rem; padding-bottom: 1.25rem; border-bottom: 1px solid var(--rule); }
+.worksheet nav p { margin-bottom: 0.4rem; color: var(--ink-soft); font-size: 1rem; font-weight: 600; }
+.worksheet nav ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.worksheet nav a { display: flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 0.9rem; border-radius: var(--radius-small); background: var(--tint); color: var(--ink); font-size: 1rem; font-weight: 600; line-height: 1.3; text-decoration: none; }
+.worksheet nav a:hover { background: var(--wash); }
+.worksheet nav a[aria-current] { background: var(--accent); color: var(--on-accent); }
+
+.worksheet .typing ul { display: grid; gap: 0.35rem; margin: 0.25rem 0 0; padding-left: 1.4rem; }
+.worksheet h2 { margin-top: 1.25rem; }
+.worksheet .example ul { display: grid; gap: 0.4rem; margin: 0; padding-left: 1.4rem; }
+.worksheet .example p { margin-top: 1rem; }
+
+.worksheet .fields { display: flex; flex-wrap: wrap; gap: 0.9rem; margin: 1.1rem 0; }
+.worksheet .fields label { display: grid; flex: 1 1 12rem; max-width: 26rem; gap: 0.3rem; font-size: 1rem; font-weight: 600; }
+.worksheet .fields input { width: 100%; min-height: 3rem; padding: 0.5rem 0.8rem; border: 1px solid var(--control-border); border-radius: var(--radius-small); background: var(--paper); color: var(--ink); font: inherit; font-size: 1.125rem; }
+.worksheet .fields input[readonly] { background: var(--tint); }
+.worksheet .hand-in { margin-top: 1.5rem; }
+.worksheet .note { margin-top: 1.5rem; color: var(--ink-soft); font-size: 1rem; }

@@ -8,7 +8,7 @@ const colors = [
   '#0b6a94', '#0a639c', '#0b5a9c', '#0d4f94', '#103f87', '#123377', '#06324b',
 ];
 
-// A grade with lessons links to them and says how many there are.
+// A grade with lessons links to them and says how many there are. The others say "Coming soon".
 // Each college course has its own tile.
 const tiles = grades.flatMap((grade, i) => {
   const [, name, subject] = grade.name.match(/^(.*?)(?: \((.*)\))?$/)!;
@@ -17,7 +17,7 @@ const tiles = grades.flatMap((grade, i) => {
   const own = courses.filter((item) => item.grade === grade.slug);
   return grade.slug === 'college' && own.length
     ? own.map((course) => ({ grade, color, slug: course.slug, mark: '∫', name: course.name, note: `${name}, ${count(course)}` }))
-    : [{ grade, color, slug: grade.slug, mark: grade.short, name, note: own[0] ? count(own[0]) : subject }];
+    : [{ grade, color, slug: grade.slug, mark: grade.short, name, note: own[0] ? count(own[0]) : [subject, 'Coming soon'].filter(Boolean).join(' · ') }];
 });
 ---
 <div class="stages">

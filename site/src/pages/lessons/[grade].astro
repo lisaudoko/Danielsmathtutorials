@@ -5,7 +5,7 @@ import SignupPrompt from '../../components/SignupPrompt.astro';
 import { courses, type Course } from '../../data/courses';
 import { grades, type Grade } from '../../data/grades';
 
-// Grades with lessons show the learning path. The others show their topics.
+// Grades with lessons show the learning path. The others say lessons are coming soon and list their topics.
 export function getStaticPaths() {
   const paths = courses.map((course) => ({ params: { grade: course.slug }, props: { course } as Props }));
   return paths.concat(
@@ -30,6 +30,7 @@ const own = courses.filter((item) => item.grade === grade?.slug);
     <div class="wrap narrow">
       <a class="back" href="/lessons/">All grades</a>
       <h1>{grade.name}</h1>
+      {own.length === 0 && <p class="soon"><strong>Lessons coming soon.</strong> Until then, you can get help with these topics in a tutoring session.</p>}
       <div class="panel">
         {own.length > 0 && (
           <>
@@ -46,7 +47,7 @@ const own = courses.filter((item) => item.grade === grade?.slug);
         {grade.slug === 'college' && <p>For other college courses, tutoring works from your own syllabus and assignments.</p>}
         <a class="button quiet" href="/book/">Book tutoring</a>
       </div>
-      <SignupPrompt title="Keep your practice in one place" text="Create a free account to save your progress as you learn." />
+      {own.length > 0 && <SignupPrompt title="Keep your practice in one place" text="Create a free account to save your progress as you learn." />}
     </div>
   )}
 </BaseLayout>
@@ -55,6 +56,7 @@ const own = courses.filter((item) => item.grade === grade?.slug);
   .narrow { max-width: 54rem; }
   .back { display: inline-block; padding-block: 0.6rem; font-weight: 600; }
   h1 { padding-bottom: 0.1em; }
+  .soon { margin-top: 0.75rem; font-size: 1.2rem; }
   .panel { margin-top: 1.5rem; }
   ol { display: grid; gap: 0 3rem; margin: 1rem 0 0; padding: 0; list-style: none; }
   li { padding-block: 0.85rem; border-bottom: 1px solid var(--rule); font-size: 1.125rem; font-weight: 500; }

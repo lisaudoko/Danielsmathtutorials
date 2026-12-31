@@ -15,6 +15,9 @@ export interface Unit {
   lessons: LessonOutline[];
 }
 
+/** A unit's short name, from its lesson numbers: "1" to "9", or "e" for an extension. */
+export const unitId = (unit: Unit) => unit.lessons[0].id.split('-')[0];
+
 export interface Course {
   /** Its address under /lessons/, and its folder in private/lessons/. */
   slug: string;
@@ -24,6 +27,8 @@ export interface Course {
   /** A few words on what it covers, for the course boxes. */
   about: string;
   units: Unit[];
+  /** Has a graded worksheet for every unit. */
+  worksheets?: boolean;
 }
 
 const unit = (number: number | 'e', title: string, lessons: [title: string, goal: string][]): Unit => ({
@@ -268,5 +273,5 @@ const calculus2 = [
 export const courses: Course[] = [
   { slug: 'grade-3', name: 'Grade 3', grade: 'grade-3', about: 'Multiplication, division, fractions and shapes.', units: grade3 },
   { slug: 'calculus-1', name: 'Calculus 1', grade: 'college', about: 'Limits, derivatives and an introduction to integrals.', units: calculus1 },
-  { slug: 'calculus-2', name: 'Calculus 2', grade: 'college', about: 'Integration, series and polar curves.', units: calculus2 },
+  { slug: 'calculus-2', name: 'Calculus 2', grade: 'college', about: 'Integration, series and polar curves.', units: calculus2, worksheets: true },
 ];

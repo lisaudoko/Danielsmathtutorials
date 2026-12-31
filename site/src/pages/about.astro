@@ -1,7 +1,9 @@
 ---
+import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { ackeePrep } from '../data/ackeePrep';
 import { pep } from '../data/pep';
+import daniel from '../assets/daniel.png';
 
 const offers = [
   { title: 'One-to-one attention', text: 'The session is about your questions, at your pace.' },
@@ -22,6 +24,7 @@ const offers = [
         <h1>Meet Daniel Udoko</h1>
         <p>He started college full time at 14. Now he helps students feel confident with math.</p>
       </div>
+      <Image class="photo" src={daniel} widths={[360, 720, 1000]} sizes="(min-width: 58rem) 24rem, (min-width: 26rem) 22rem, 90vw" alt="Daniel Udoko in a navy suit and tie" loading="eager" />
       <p>Daniel was five when a psychologist first identified him as intellectually gifted, and testing at age ten confirmed it. By 14, he was a full-time college student.</p>
       <p>Today he is an honors student in electrical engineering at Penn State, where he uses advanced math in his own coursework. He also founded Daniel's Math Tutorials, Daniel's Tutorial and NexGen Optimize, a web and app development company.</p>
       <p>What helps Daniel as a tutor is that he understands how people learn. He has spent several years tutoring students from elementary school through college. He finds the step where a student got lost, explains it in plain language, and works through it with them until it makes sense.</p>
@@ -102,6 +105,12 @@ const offers = [
 </BaseLayout>
 
 <style>
+  .photo { display: block; width: 100%; max-width: 22rem; height: auto; margin: 1.5rem auto 0; border-radius: var(--radius); }
+  @media (min-width: 58rem) {
+    .intro { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; column-gap: 4rem; align-content: start; }
+    .intro > * { grid-column: 1; }
+    .intro > .photo { grid-column: 2; grid-row: 1 / span 5; max-width: none; margin: 0; align-self: center; }
+  }
   .intro > p, section > p, ul { margin-top: 1rem; }
   ul { max-width: 65ch; padding-left: 1.25rem; }
   li + li { margin-top: 0.4rem; }
