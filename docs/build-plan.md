@@ -58,7 +58,7 @@ A page that is not ready passes `draft` to `BaseLayout`, which shows a yellow no
 - [x] Shards for Free quizzes, and the welcome tour
 - [ ] Owner runs `1-setup.sql` again, then shards are checked with a real login
 - [ ] Owner reads and approves the Grade 3 lessons
-- [ ] Graded unit worksheets: Calculus 2 built. Owner runs `1-setup.sql` and the Calculus 2 worksheets file in Supabase, tries them, and gives feedback before the other courses
+- [ ] Graded unit worksheets: Calculus 1, Calculus 2 and Grade 3 built. Owner runs `1-setup.sql` and the three worksheets files in Supabase, tries them, and gives feedback
 - [ ] Lessons and worksheets, one grade at a time
 
 ## Phase 5: Login and accounts

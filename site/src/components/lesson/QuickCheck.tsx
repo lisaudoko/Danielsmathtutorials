@@ -2,6 +2,7 @@ import { useId, useState, type SubmitEvent } from 'react';
 import type { Check } from '../../lib/lessons';
 import { answerQuestion } from '../../lib/shards';
 import MathText from './MathText';
+import { playCorrect, playWrong, readySound } from '../../lib/sound';
 
 interface Props {
   check: Check;
@@ -30,20 +31,24 @@ export default function QuickCheck({ check, grade, lesson, index, out, unlimited
     if (result || busy) return;
     if (picked === null) return setMessage('Choose an answer first.');
     setBusy(true);
+    readySound();
     try {
       const marked = await answerQuestion(grade, lesson, index, picked, check, misses.length > 0);
       if (marked.out) {
         setMessage('');
       } else if (marked.right) {
         setResult('correct');
+        playCorrect();
         setMessage(`Correct. ${check.solution}`);
         onDone(marked.firstTry);
       } else if (marked.done) {
+        playWrong();
         setMisses([...misses, picked]);
         setResult('shown');
         setMessage(`Here is how it works. ${check.solution}`);
         onDone(false);
       } else {
+        playWrong();
         setMisses([picked]);
         setMessage(`Not quite. ${check.hints[picked]}`);
         setPicked(null);

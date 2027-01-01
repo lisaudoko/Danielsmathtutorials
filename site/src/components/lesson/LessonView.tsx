@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loadLesson, type Lesson } from '../../lib/lessons';
 import type { PlanId } from '../../data/plans';
 import { getPlan } from '../../lib/plan';
+import { playQuizEnd } from '../../lib/sound';
 import { hasVideo } from '../../lib/videos';
 import { finishQuiz, loadShards, mostShards, nextShards, watchShards, type Shards } from '../../lib/shards';
 import type { CalculatorKind } from '../../data/grades';
@@ -142,7 +143,11 @@ function LessonPages({ lesson, grade, id, next }: Props & { lesson: Lesson }) {
       () => setSaving('failed'),
     );
   }
-  useEffect(() => { if (finished) save(); }, [finished]);
+  useEffect(() => {
+    if (!finished) return;
+    playQuizEnd(0.45);
+    save();
+  }, [finished]);
 
   const example = lesson.examples[page - 1];
 

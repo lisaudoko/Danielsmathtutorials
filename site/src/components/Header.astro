@@ -1,6 +1,7 @@
 ---
 import { business } from '../data/business';
 import ShardCount from './ShardCount.astro';
+import SoundToggle from './SoundToggle.astro';
 import ThemeToggle from './ThemeToggle.astro';
 
 interface Props {
@@ -30,9 +31,11 @@ const path = Astro.url.pathname;
       <a class="login" href="/login/" data-logged-out aria-current={path === '/login/' ? 'page' : undefined}>Log in</a>
       <a class="login" href="/learn/" data-logged-in aria-current={path === '/learn/' ? 'page' : undefined}>My learning</a>
       <a href="/account/" data-logged-in aria-current={path === '/account/' ? 'page' : undefined}>My account</a>
+      <div class="in-menu"><SoundToggle label /></div>
     </nav>
     <a class="button" href="/signup/" data-logged-out>Sign up</a>
     {shards && <ShardCount />}
+    <div class="in-bar"><SoundToggle /></div>
     <ThemeToggle />
     <button class="menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="main-nav" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
@@ -65,6 +68,7 @@ const path = Astro.url.pathname;
   .menu:hover { background: var(--wash); }
   .menu svg { width: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 
+  .in-menu { display: none; }
   @media (min-width: 60.01rem) { .menu { display: none; } }
   @media (max-width: 60rem) {
     .brand { flex: 1; font-size: 1.1rem; }
@@ -72,6 +76,8 @@ const path = Astro.url.pathname;
     nav a { min-height: 3rem; padding: 0; border-bottom: 1px solid var(--rule); }
     nav a[aria-current] { box-shadow: none; }
     .login { margin-left: 0; }
+    .in-bar { display: none; }
+    .in-menu { display: block; padding-block: 0.25rem; }
     nav.collapsible:not(.open) { display: none; }
   }
   @media (max-width: 30rem) {

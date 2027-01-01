@@ -1,0 +1,39 @@
+---
+// Turns the correct-answer chime on or off. It starts on.
+interface Props {
+  /** Show words beside the icon. */
+  label?: boolean;
+}
+const { label } = Astro.props;
+---
+<button type="button" class:list={['sound', { label }]} data-sound-toggle aria-label="Sound effects" aria-pressed="true" title="Sound effects on or off">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4Z" />
+    <path class="on" d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11" />
+    <path class="off" d="m15.500 9.500 5 5m0-5-5 5" />
+  </svg>
+  {label && <span class="words"><span class="on">Sound on</span><span class="off">Sound off</span></span>}
+</button>
+
+<script>
+  import { playCorrect, setSoundOn, soundOn } from '../lib/sound';
+
+  const buttons = document.querySelectorAll<HTMLElement>('[data-sound-toggle]');
+  const update = (on: boolean) => buttons.forEach((button) => button.setAttribute('aria-pressed', String(on)));
+  buttons.forEach((button) => button.addEventListener('click', () => {
+    const on = button.getAttribute('aria-pressed') !== 'true';
+    setSoundOn(on);
+    update(on);
+    // Let them hear what they switched on.
+    if (on) playCorrect();
+  }));
+  update(soundOn());
+</script>
+
+<style>
+  .sound { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: var(--radius-small); background: transparent; color: var(--ink); cursor: pointer; }
+  .sound:hover { background: var(--wash); }
+  .sound.label { display: flex; align-items: center; gap: 0.6rem; width: auto; font: inherit; font-size: 1rem; font-weight: 600; }
+  svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  [aria-pressed='true'] .off, [aria-pressed='false'] .on { display: none; }
+</style>

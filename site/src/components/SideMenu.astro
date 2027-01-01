@@ -1,6 +1,7 @@
 ---
 // The menu for logged-in people: down the left side on a computer, along the
 // bottom on a phone. Add an item only when its page works.
+import SoundToggle from './SoundToggle.astro';
 import ThemeToggle from './ThemeToggle.astro';
 
 export type MenuItem = 'learn' | 'courses' | 'worksheets' | 'tutoring' | 'plans' | 'account';
@@ -31,6 +32,7 @@ const items: { id: MenuItem; href: string; label: string; icon: string }[] = [
     ))}
   </ul>
   <div class="tools">
+    <SoundToggle label />
     <ThemeToggle label />
     <button type="button" data-collapse="menu" aria-label="Side menu" title="Collapse or expand the menu">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4ZM9.500 5v14M16.500 9.500 14 12l2.500 2.500" /></svg>

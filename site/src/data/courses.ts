@@ -271,7 +271,7 @@ const calculus2 = [
 ];
 
 export const courses: Course[] = [
-  { slug: 'grade-3', name: 'Grade 3', grade: 'grade-3', about: 'Multiplication, division, fractions and shapes.', units: grade3 },
-  { slug: 'calculus-1', name: 'Calculus 1', grade: 'college', about: 'Limits, derivatives and an introduction to integrals.', units: calculus1 },
+  { slug: 'grade-3', name: 'Grade 3', grade: 'grade-3', about: 'Multiplication, division, fractions and shapes.', units: grade3, worksheets: true },
+  { slug: 'calculus-1', name: 'Calculus 1', grade: 'college', about: 'Limits, derivatives and an introduction to integrals.', units: calculus1, worksheets: true },
   { slug: 'calculus-2', name: 'Calculus 2', grade: 'college', about: 'Integration, series and polar curves.', units: calculus2, worksheets: true },
 ];

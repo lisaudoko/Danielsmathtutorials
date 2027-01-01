@@ -1,5 +1,7 @@
-import { useEffect, useId, useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { judge, type Verdict } from '../../lib/expression';
+import { plainNumber } from '../../lib/plain-number';
+import { playCorrect, playQuizEnd, playWorksheetEnd, playWrong } from '../../lib/sound';
 import { loadWorksheet, type Loaded, type Question, type Section, type Worksheet } from '../../lib/worksheets';
 import MathText from '../lesson/MathText';
 import '../lesson/lesson.css';
@@ -67,6 +69,9 @@ export default function WorksheetView({ course, unit, grade }: Props) {
   );
 }
 
+/** Whether any answer on the sheet needs more than a plain number. */
+const mathTyping = (sheet: Worksheet) => sheet.sections.some((section) => section.questions.some((q) => q.kind !== 'choice' && !q.plain));
+
 function read(store: string): Saved {
   try {
     const saved = JSON.parse(localStorage.getItem(store) ?? 'null');
@@ -105,6 +110,18 @@ function Sheet({ sheet, store }: { sheet: Worksheet; store: string }) {
 
   const update = (id: string, work: Work) => setSaved((before) => ({ ...before, work: { ...before.work, [id]: work } }));
   const section = sheet.sections[open];
+  /** A quiz is done once handed in and mastered; other parts once every question is settled. */
+  const finished = (item: Section) => item.kind === 'quiz'
+    ? !!saved.handedIn[item.title] && score(item, saved.work).mastered
+    : item.questions.every((q) => saved.work[q.id]?.done);
+
+  // The tune plays when the last part is finished, not when a finished sheet is opened again.
+  const complete = sheet.sections.every(finished);
+  const wasComplete = useRef(complete);
+  useEffect(() => {
+    if (complete && !wasComplete.current) playWorksheetEnd(section.kind === 'quiz' ? 1 : 0.45);
+    wasComplete.current = complete;
+  }, [complete]);
 
   return (
     <div className="lesson worksheet">
@@ -115,7 +132,11 @@ function Sheet({ sheet, store }: { sheet: Worksheet; store: string }) {
             <ul>
               {sheet.sections.map((item, i) => item.kind === group.kind && (
                 <li key={item.title}>
-                  <a href={`#${i + 1}`} aria-current={i === open ? 'true' : undefined}>{item.title}</a>
+                  <a href={`#${i + 1}`} className={finished(item) ? 'done' : undefined} aria-current={i === open ? 'true' : undefined}>
+                    {finished(item) && <span className="tick" aria-hidden="true">✓</span>}
+                    {item.title}
+                    {finished(item) && <span className="said"> (completed)</span>}
+                  </a>
                 </li>
               ))}
             </ul>
@@ -123,7 +144,7 @@ function Sheet({ sheet, store }: { sheet: Worksheet; store: string }) {
         ))}
       </nav>
 
-      <details className="typing">
+      {!mathTyping(sheet) ? <p className="note">Type only the number, such as 42 or 3/4.</p> : <details className="typing">
         <summary>How to type answers</summary>
         <ul>
           <li>Powers: x^2. Fractions: 3/4. A whole denominator needs brackets: 1/(2x).</li>
@@ -131,7 +152,7 @@ function Sheet({ sheet, store }: { sheet: Worksheet; store: string }) {
           <li>Functions: sin(x), ln|x|, arctan(x), e^(3x).</li>
           <li>Give exact values, such as 1/3 rather than 0.333. Indefinite integrals need + C.</li>
         </ul>
-      </details>
+      </details>}
 
       <h2>{section.title}</h2>
       {section.kind === 'clinic' && <Ideas section={section} />}
@@ -168,6 +189,8 @@ function Sheet({ sheet, store }: { sheet: Worksheet; store: string }) {
           )}
         </>
       )}
+
+      <p className="score" role="status">{complete && 'You have completed this unit worksheet.'}</p>
 
       <div className="turn">
         {open > 0 && <a className="button quiet" href={`#${open}`}>Back</a>}
@@ -208,7 +231,7 @@ function Answer({ question }: { question: Question }) {
 }
 
 /** The first problem found with a typed answer, or "correct". */
-function mark(question: Question, work: Work): Verdict | 'empty' {
+function mark(question: Question, work: Work): Verdict | 'empty' | 'not-a-number' {
   if (question.kind === 'choice') {
     if (work.picked === undefined) return 'empty';
     return work.picked === question.answer ? 'correct' : 'incorrect';
@@ -216,13 +239,16 @@ function mark(question: Question, work: Work): Verdict | 'empty' {
   const verdicts = keys(question).map((key, i) => {
     const typed = work.typed?.[i]?.trim();
     if (!typed) return 'empty';
-    return judge(typed, key.answer, question.kind === 'anti' ? 'antiderivative' : 'exact', question.kind === 'parts' ? undefined : question.range);
+    const text = question.plain ? plainNumber(typed) : typed;
+    if (text === null) return 'not-a-number';
+    return judge(text, key.answer, question.kind === 'anti' ? 'antiderivative' : 'exact', question.kind === 'parts' ? undefined : question.range);
   });
-  return (['empty', 'unreadable', 'incorrect', 'needs-c', 'not-exact'] as const).find((bad) => verdicts.includes(bad)) ?? 'correct';
+  return (['empty', 'not-a-number', 'unreadable', 'incorrect', 'needs-c', 'not-exact'] as const).find((bad) => verdicts.includes(bad)) ?? 'correct';
 }
 
 /** These do not use up a try, because the math may well be right. */
-const tryAgain: Partial<Record<Verdict | 'empty', string>> = {
+const tryAgain: Partial<Record<Verdict | 'empty' | 'not-a-number', string>> = {
+  'not-a-number': 'Work it out, then type just the number, such as 42 or 3/4.',
   empty: 'Answer the question first.',
   unreadable: 'That could not be read. Check the brackets and see "How to type answers".',
   'needs-c': 'Almost. An indefinite integral needs + C.',
@@ -292,7 +318,11 @@ function Practice({ question, number, work, update }: { question: Question; numb
     if (work.done) return;
     const verdict = mark(question, work);
     if (tryAgain[verdict]) return update(question.id, { ...work, message: tryAgain[verdict] });
-    if (verdict === 'correct') return update(question.id, { ...work, done: 'right', message: '' });
+    if (verdict === 'correct') {
+      playCorrect();
+      return update(question.id, { ...work, done: 'right', message: '' });
+    }
+    playWrong();
     const misses = (work.misses ?? 0) + 1;
     update(question.id, { ...work, misses, done: misses >= tries ? 'shown' : undefined, message: misses >= tries ? '' : 'Not quite. Try again.' });
   }
@@ -321,18 +351,24 @@ interface QuizProps {
   onHandIn: (handedIn: boolean) => void;
 }
 
-/** Answered in full, then marked together. Mastery is 7 of 8, with 2 of the 3 concept questions. */
-function Quiz({ section, work, handedIn, update, onHandIn }: QuizProps) {
-  const [message, setMessage] = useState('');
+/** Mastery is 7 of 8, with 2 of the 3 concept questions. */
+function score(section: Section, work: Saved['work']) {
   const right = section.questions.filter((q) => mark(q, work[q.id] ?? {}) === 'correct');
   const concepts = right.filter((q) => q.tag === 'Concept').length;
-  const mastered = right.length >= 7 && concepts >= 2;
+  return { right, concepts, mastered: right.length >= 7 && concepts >= 2 };
+}
+
+/** Answered in full, then marked together. */
+function Quiz({ section, work, handedIn, update, onHandIn }: QuizProps) {
+  const [message, setMessage] = useState('');
+  const { right, concepts, mastered } = score(section, work);
 
   function submit(event: SubmitEvent) {
     event.preventDefault();
     const missing = section.questions.filter((q) => work[q.id]?.picked === undefined).length;
     if (missing) return setMessage(`Answer every question first. ${missing} to go.`);
     setMessage('');
+    playQuizEnd();
     onHandIn(true);
   }
 

@@ -1,4 +1,5 @@
 ---
+import SoundToggle from '../components/SoundToggle.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { grades } from '../data/grades';
 ---
@@ -18,6 +19,11 @@ import { grades } from '../data/grades';
         <button class="button quiet" type="button" data-tour>Take the tour</button>
         <button class="button quiet" type="button" data-log-out>Log out</button>
       </div>
+      <section class="sounds">
+        <h2>Sound effects</h2>
+        <p>Sounds for correct answers and finished quizzes and worksheets. This choice is saved on this device.</p>
+        <SoundToggle label />
+      </section>
       <section class="delete" hidden>
         <h2>Delete account</h2>
         <p>Remove your account and everything saved with it. You have 14 days to change your mind.</p>
@@ -259,6 +265,10 @@ import { grades } from '../data/grades';
   .warning { padding: 1rem 1.15rem; border: 1px solid var(--retry-rule); border-radius: var(--radius-small); background: var(--retry-wash); }
   .error { color: var(--retry); font-weight: 600; }
   .error:empty { display: none; }
+  .sounds { margin-top: 3rem; padding-top: 1.75rem; border-top: 1px solid var(--rule); }
+  .sounds h2 { font-size: 1.35rem; }
+  .sounds p { margin-block: 0.4rem 1.1rem; color: var(--ink-soft); }
+  .sounds :global(.sound) { padding: 0 1rem; border: 1px solid var(--control-border); }
   .delete { margin-top: 3rem; padding-top: 1.75rem; border-top: 1px solid var(--rule); }
   .delete h2 { font-size: 1.35rem; }
   .delete p { margin-block: 0.4rem 1.1rem; color: var(--ink-soft); }

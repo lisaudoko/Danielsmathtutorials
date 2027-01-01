@@ -46,7 +46,7 @@ const total = course.units.flatMap((unit) => unit.lessons).length;
           </div>
           <div class="right">
             <p class="tally">{unit.lessons.length} lessons</p>
-            {course.worksheets && <a href={`/worksheets/${course.slug}/${unitId(unit)}/`}>Unit worksheet</a>}
+            {course.worksheets && <a class="button" href={`/worksheets/${course.slug}/${unitId(unit)}/`}>Unit worksheet</a>}
           </div>
         </header>
         <ol>
@@ -154,7 +154,7 @@ const total = course.units.flatMap((unit) => unit.lessons).length;
   header h2 { font-size: clamp(1.4rem, 1.2rem + 1vw, 1.85rem); }
   .tally { flex: none; }
   .right { flex: none; text-align: right; }
-  .right a { display: inline-block; padding-top: 0.5rem; font-weight: 600; }
+  .right a { margin-top: 0.5rem; }
   .complete .tally { color: var(--green); }
 
   ol { margin: 0; padding: 0; list-style: none; }

@@ -12,7 +12,14 @@ export async function hasVideo(grade: string, lesson: string): Promise<boolean> 
   return data === true;
 }
 
-/** A link to the video player that works for a few hours. Refused on the Free plan. */
+/** On Pro, the lesson to finish before this video opens. Null when it is open or unknown. */
+export async function videoLock(grade: string, lesson: string): Promise<string | null> {
+  const { data, error } = await supabase.rpc('video_lock', { p_grade: grade, p_lesson: lesson });
+  if (error) console.warn(error);
+  return data ?? null;
+}
+
+/** A link to the video player that works for a few hours. Refused on the Free plan, and on Pro while locked. */
 export async function videoLink(grade: string, lesson: string): Promise<string> {
   const { data, error } = await supabase.rpc('watch_video', { p_grade: grade, p_lesson: lesson });
   if (error) throw error;
