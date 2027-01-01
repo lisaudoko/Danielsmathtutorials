@@ -7,6 +7,7 @@
 .watch svg { flex: none; margin-right: 0.4rem; }
 .watch iframe { display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 0.9rem; border: 0; border-radius: 1.25rem; background: #041c2b; }
 .watch p:not(:empty) { margin-top: 0.75rem; color: var(--retry); font-weight: 600; }
+.watch p.video-locked:not(:empty) { color: var(--ink); }
 
 .lesson { margin-top: 1.75rem; font-size: 1.125rem; scroll-margin-top: 1rem; }
 .lesson:focus { outline: none; }

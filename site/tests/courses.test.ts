@@ -10,6 +10,12 @@ describe('courses', () => {
     expect(grades.some((grade) => grade.slug === course.grade)).toBe(true);
   });
 
+  // video_lock in supabase/schema.sql reads "earlier" from the ids.
+  it.each(courses)('$name has lesson ids that sort in course order', (course) => {
+    const ids = course.units.flatMap((unit) => unit.lessons.map((lesson) => lesson.id));
+    expect([...ids].sort()).toEqual(ids);
+  });
+
   it('shows lesson numbers with a dot', () => {
     expect(lessonNumber('1-1')).toBe('1.1');
     expect(lessonNumber('e-6')).toBe('E.6');

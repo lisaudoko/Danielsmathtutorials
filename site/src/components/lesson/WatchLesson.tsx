@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { lessonNumber } from '../../data/courses';
 import { getPlan } from '../../lib/plan';
-import { videoLink } from '../../lib/videos';
+import { videoLink, videoLock } from '../../lib/videos';
 
 interface Props {
   grade: string;
@@ -12,6 +13,11 @@ export default function WatchLesson({ grade, id }: Props) {
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [first, setFirst] = useState<string | null>(null);
+
+  useEffect(() => {
+    videoLock(grade, id).then(setFirst, console.warn);
+  }, [grade, id]);
 
   async function open() {
     if (busy) return;
@@ -23,14 +29,20 @@ export default function WatchLesson({ grade, id }: Props) {
       setLink(await videoLink(grade, id));
     } catch (error) {
       console.warn(error);
-      setProblem('The video could not be opened. Please refresh the page and try again.');
+      const lock = await videoLock(grade, id);
+      if (lock) setFirst(lock);
+      else setProblem('The video could not be opened. Please refresh the page and try again.');
     }
     setBusy(false);
   }
 
   return (
     <section className="watch no-print" aria-label="Video lesson">
-      {link ? (
+      {first ? (
+        <p className="video-locked">
+          This video is locked. On Pro, videos open in order: <a href={`/lessons/${grade}/${first}/`}>finish lesson {lessonNumber(first)}</a> first.
+        </p>
+      ) : link ? (
         <>
           <iframe src={link} title="Video lesson" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
           <button className="button quiet" type="button" onClick={() => setLink('')}>Close video</button>

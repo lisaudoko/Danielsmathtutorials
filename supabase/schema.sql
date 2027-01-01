@@ -381,6 +381,33 @@ as $$
   select exists (select 1 from public.videos where grade = p_grade and lesson = p_lesson);
 $$;
 
+-- Pro opens a course's videos in order: each one once every earlier lesson in that
+-- course is finished. Premium opens them in any order. This gives the first lesson
+-- still to finish, or nothing when the video is open. Lesson ids sort in course
+-- order: 1-1 up to 9-6, then the extension, e-1.
+create or replace function public.video_lock(p_grade text, p_lesson text)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  learner uuid;
+begin
+  if public.my_plan() <> 'pro' then
+    return null;
+  end if;
+  learner := public.my_learner();
+  return (
+    select l.id from public.lessons l
+    where l.grade = p_grade and l.id collate "C" < p_lesson collate "C"
+      and not exists (select 1 from public.progress p where p.student_id = learner and p.grade = l.grade and p.lesson = l.id)
+    order by l.id collate "C"
+    limit 1
+  );
+end;
+$$;
+
 -- Bunny checks the token: the key, the video and the end time, hashed together.
 -- The link opens the player for 4 hours, long enough to pause and come back.
 create or replace function public.watch_video(p_grade text, p_lesson text)
@@ -399,6 +426,9 @@ begin
   end if;
   if public.my_plan() = 'free' then
     raise exception 'needs_plan';
+  end if;
+  if public.video_lock(p_grade, p_lesson) is not null then
+    raise exception 'finish_earlier_lessons';
   end if;
   select * into wanted from public.videos where grade = p_grade and lesson = p_lesson;
   if not found then
@@ -438,8 +468,8 @@ begin
   return 'The video key is saved';
 end;
 $$;
-revoke all on function public.has_video(text, text), public.watch_video(text, text), public.set_video_key(text) from public, anon, authenticated;
-grant execute on function public.has_video(text, text), public.watch_video(text, text) to authenticated;
+revoke all on function public.has_video(text, text), public.watch_video(text, text), public.video_lock(text, text), public.set_video_key(text) from public, anon, authenticated;
+grant execute on function public.has_video(text, text), public.watch_video(text, text), public.video_lock(text, text) to authenticated;
 
 -- Shards limit quizzes on the Free plan only. A student holds up to 10, loses 1 for
 -- each question missed, and gets 3 back every hour. A unit with every quiz perfect
