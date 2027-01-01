@@ -88,9 +88,11 @@ Each lesson is one file, so the explanation and its practice questions cannot di
 
 ## Worksheets
 
-### Unit worksheets (built December 30, 2026, Calculus 2 first)
+### Unit worksheets (Calculus 2 built December 30, 2026; Calculus 1 and Grade 3 December 31)
 
-- Interactive pages at `/worksheets/<course>/<unit>/`, marked in the browser. Taken from the student workbooks only: the three practice sets, Quiz A and Quiz B, and the skill clinics. Written-answer items are left out because they cannot be marked automatically.
+- Interactive pages at `/worksheets/<course>/<unit>/`, marked in the browser. Taken from the student workbooks only: the three practice sets, Quiz A and Quiz B, and the skill clinics. Written-answer items are left out because they cannot be marked automatically, and questions that needed drawing are asked in words. The Calculus 1 Unit 0 micro-lessons and Exam A practice are included with Unit 1. The Grade 3 cumulative review is not a unit workbook, so it is left out.
+- Where a question could be typed back as its own answer (such as 50 + 40), only a finished number is accepted.
+- A finished part turns green with a tick: every question answered in a practice set or clinic, or a quiz handed in and mastered (7 of 8, with 2 of the 3 concept questions).
 - Pro and Premium open every unit. Free accounts open Unit 1 of the courses in their registered grade. The database enforces this (`worksheets` table in `schema.sql`). No shards are used.
 - Typed answers are accepted in any equivalent form (`site/src/lib/expression.ts`). Answers are saved on the device only, not in the account.
 - Content is in `private/worksheets/<course>/<unit>.mjs`. `npm test` works every computed answer out a second way. Worded multiple-choice answers must be re-solved by hand. `npm run lessons` makes the SQL.
@@ -154,6 +156,7 @@ The sign-up form is `SignupForm.astro`, and its choices are in `site/src/data/pr
 
 **Videos** are on Bunny Stream (owner's choice). The owner wants the written lesson unchanged, with "Watch the lesson" above the page numbers (`WatchLesson.tsx`). It stays there while pages change.
 - `private/videos.json` lists which video belongs to which lesson. After adding some, run `npm run lessons`, and the owner runs the `videos` file in Supabase. Lessons without a video show no button.
+- **Owner's decision (December 31, 2026):** on Pro, a video opens once every earlier lesson in that course is finished (its quiz answered). Premium watches in any order. Reading lessons stay open to everyone. `video_lock` in `schema.sql` enforces this.
 - `watch_video` in `schema.sql` checks the plan, then signs a player link that lasts 4 hours. Bunny's embed view token authentication must stay on, or the links work without a token.
 - The token key is encrypted in Supabase's Vault. The owner saves it with `select public.set_video_key('...');`. It must never be in the code or the chat.
 - Before launch: add the domain under Allowed domains in Bunny, decide whether to protect direct video files too, and cover Bunny's player in the privacy policy, because children's devices connect to it.

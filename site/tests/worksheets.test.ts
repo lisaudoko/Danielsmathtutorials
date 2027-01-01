@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { courseGrades } from '../scripts/worksheet-format.mjs';
 import { courses, unitId } from '../src/data/courses';
 import { judge, read } from '../src/lib/expression';
+import { plainNumber } from '../src/lib/plain-number';
 
 // Empty on a computer without the private folder.
 const sheets = import.meta.glob<{ default: any }>('../../private/worksheets/*/*.mjs', { eager: true });
@@ -11,7 +12,7 @@ const files = Object.keys(sheets).map((path) => path.split('/').slice(-2).join('
 
 const at = (text: string, values: Record<string, number> = {}) => read(text).value(values);
 /** The value of an expression with no letters in it. "inf" is infinity. */
-const number = (text: string) => (text === 'inf' ? Infinity : at(text));
+const number = (text: string | number) => (typeof text === 'number' ? text : text === 'inf' ? Infinity : at(text));
 const variableOf = (text: string) => [...read(text).variables].find((name) => name !== 'C') ?? 'x';
 
 /** Tanh-sinh quadrature, which copes with ends that shoot up, and infinite ranges. */
@@ -106,11 +107,18 @@ function verify(check: any[], answer: string) {
       const h = 1e-6;
       return (primitive.value({ ...v, [name]: x + h, C: 0 }) - primitive.value({ ...v, [name]: x - h, C: 0 })) / (2 * h);
     });
+  } else if (kind === 'df') {
+    // On a choice, ['df', f] says the option is f′.
+    verify(['d', text], answer);
   } else throw new Error(`Unknown check ${kind}`);
 }
 
 /** Choices are written the way the page shows them, so turn them into plain math. */
 function plain(option: string) {
+  // A number with a unit, such as "1,020" or "353 apples".
+  const counted = /^\$?(\d[\d,]*)( [a-z ]+)?$/i.exec(option);
+  if (counted) return counted[1].replaceAll(',', '');
+  option = option.replace(/ (cm³\/s|cm²\/s|m²\/s|m\/s²|m\/s|cm\/s|rad\/s|g\/day|km\/h|thousand dollars|square units|square feet|units|inches|minutes|dm³|cm³|cm²|m²|cm|m|L)$/, '');
   return option.replace(/\^\{([^}]*)\}/g, '^($1)').replace(/ (dx|meters|liters|milligrams?|mg|km|J|ft|g|kg|mg\/L|thousand)$/, '').replace(/^\$/, '').replace(/ (ft|km|J)$/, '');
 }
 
@@ -146,6 +154,7 @@ describe.skipIf(!files.length)('worksheet answers', () => {
               }
             } else {
               for (const part of q.parts ?? [q]) {
+                if (q.plain) expect(plainNumber(part.answer), 'key is not a plain number').not.toBeNull();
                 verify(part.check, part.answer);
                 // The key itself, typed by a student, must be marked correct.
                 expect(judge(part.answer, part.answer, q.kind === 'anti' ? 'antiderivative' : 'exact', q.range), 'key is not accepted').toBe('correct');
@@ -189,6 +198,12 @@ describe('judge', () => {
   it('keeps to the range the question gives', () => {
     expect(judge('sqrt(4t^2+4t^4)', '2t sqrt(1+t^2)', 'exact', [0, 10])).toBe('correct');
     expect(judge('sqrt(4t^2+4t^4)', '2t sqrt(1+t^2)')).toBe('incorrect');
+  });
+  it('can insist on a finished number', () => {
+    expect(plainNumber('1,020')).toBe('1020');
+    expect(plainNumber(' 3 / 4 ')).toBe('3/4');
+    expect(plainNumber('50+40')).toBeNull();
+    expect(plainNumber('6*7')).toBeNull();
   });
   it('says what is wrong', () => {
     expect(judge('x^4', 'x^4 + C', 'antiderivative')).toBe('needs-c');

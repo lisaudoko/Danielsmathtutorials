@@ -5,6 +5,11 @@
 .worksheet nav a { display: flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 0.9rem; border-radius: var(--radius-small); background: var(--tint); color: var(--ink); font-size: 1rem; font-weight: 600; line-height: 1.3; text-decoration: none; }
 .worksheet nav a:hover { background: var(--wash); }
 .worksheet nav a[aria-current] { background: var(--accent); color: var(--on-accent); }
+/* A finished part is green with a tick. The one that is open also gets a ring. */
+.worksheet nav a.done { background: var(--green); color: var(--on-accent); }
+.worksheet nav a.done[aria-current] { outline: 3px solid var(--ink); outline-offset: 2px; }
+.worksheet nav .tick { margin-right: 0.4rem; }
+.worksheet nav .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .worksheet .typing ul { display: grid; gap: 0.35rem; margin: 0.25rem 0 0; padding-left: 1.4rem; }
 .worksheet h2 { margin-top: 1.25rem; }

@@ -3,7 +3,14 @@ import { getPlan } from './plan';
 import { getLearner } from './progress';
 import { supabase } from './supabase';
 
-export type Question = { id: string; q: string; solution: string; tag?: string } & (
+export type Question = {
+  id: string;
+  q: string;
+  solution: string;
+  tag?: string;
+  /** Only a finished number is accepted, not a sum still to be done. */
+  plain?: boolean;
+} & (
   | { kind: 'exact' | 'anti'; answer: string; range?: [number, number] }
   | { kind: 'parts'; parts: { label: string; answer: string }[] }
   | { kind: 'choice'; options: string[]; answer: number }
