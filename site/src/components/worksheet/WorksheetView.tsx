@@ -1,6 +1,7 @@
-import { useEffect, useId, useState, type SubmitEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { judge, type Verdict } from '../../lib/expression';
 import { plainNumber } from '../../lib/plain-number';
+import { playCorrect, playQuizEnd, playWorksheetEnd, playWrong } from '../../lib/sound';
 import { loadWorksheet, type Loaded, type Question, type Section, type Worksheet } from '../../lib/worksheets';
 import MathText from '../lesson/MathText';
 import '../lesson/lesson.css';
@@ -114,6 +115,14 @@ function Sheet({ sheet, store }: { sheet: Worksheet; store: string }) {
     ? !!saved.handedIn[item.title] && score(item, saved.work).mastered
     : item.questions.every((q) => saved.work[q.id]?.done);
 
+  // The tune plays when the last part is finished, not when a finished sheet is opened again.
+  const complete = sheet.sections.every(finished);
+  const wasComplete = useRef(complete);
+  useEffect(() => {
+    if (complete && !wasComplete.current) playWorksheetEnd(section.kind === 'quiz' ? 1 : 0.45);
+    wasComplete.current = complete;
+  }, [complete]);
+
   return (
     <div className="lesson worksheet">
       <nav aria-label="Worksheet sections">
@@ -180,6 +189,8 @@ function Sheet({ sheet, store }: { sheet: Worksheet; store: string }) {
           )}
         </>
       )}
+
+      <p className="score" role="status">{complete && 'You have completed this unit worksheet.'}</p>
 
       <div className="turn">
         {open > 0 && <a className="button quiet" href={`#${open}`}>Back</a>}
@@ -307,7 +318,11 @@ function Practice({ question, number, work, update }: { question: Question; numb
     if (work.done) return;
     const verdict = mark(question, work);
     if (tryAgain[verdict]) return update(question.id, { ...work, message: tryAgain[verdict] });
-    if (verdict === 'correct') return update(question.id, { ...work, done: 'right', message: '' });
+    if (verdict === 'correct') {
+      playCorrect();
+      return update(question.id, { ...work, done: 'right', message: '' });
+    }
+    playWrong();
     const misses = (work.misses ?? 0) + 1;
     update(question.id, { ...work, misses, done: misses >= tries ? 'shown' : undefined, message: misses >= tries ? '' : 'Not quite. Try again.' });
   }
@@ -353,6 +368,7 @@ function Quiz({ section, work, handedIn, update, onHandIn }: QuizProps) {
     const missing = section.questions.filter((q) => work[q.id]?.picked === undefined).length;
     if (missing) return setMessage(`Answer every question first. ${missing} to go.`);
     setMessage('');
+    playQuizEnd();
     onHandIn(true);
   }
 

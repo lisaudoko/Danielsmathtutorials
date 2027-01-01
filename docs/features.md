@@ -86,6 +86,12 @@ Each lesson is one file, so the explanation and its practice questions cannot di
 - At the end: show the score and offer to retry missed questions.
 - Works by keyboard, and results are announced to screen readers.
 
+## Sound
+
+- A short chime, made in the browser, plays when an answer is marked correct: lesson questions, worksheets, and the home page question. A wrong answer plays a falling tone. There are four different sounds, each used for one thing only: correct answer, wrong answer, end of a quiz (lesson or worksheet, mastered or not) and finished worksheet.
+- A lesson quiz ends when every question is answered, a worksheet quiz when it is handed in, and a worksheet when every part is finished.
+- It starts on. The setting is on the account page, and the button is also in the header and side menu (inside the menu on phones), and the choice is kept on the device.
+
 ## Worksheets
 
 ### Unit worksheets (Calculus 2 built December 30, 2026; Calculus 1 and Grade 3 December 31)

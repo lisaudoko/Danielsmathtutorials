@@ -89,6 +89,7 @@ const questions = [
 
 <script>
   import { checkFraction } from '../lib/check-answer';
+  import { playCorrect, playWrong } from '../lib/sound';
 
   const section = document.querySelector<HTMLElement>('#try')!;
   const picker = section.querySelector<HTMLFieldSetElement>('fieldset')!;
@@ -127,8 +128,10 @@ const questions = [
         feedback.textContent = 'Enter a whole number in both boxes. The bottom number cannot be 0.';
       } else if (result === 'correct') {
         feedback.textContent = `Correct. ${solution}`;
+        playCorrect();
       } else {
         misses += 1;
+        playWrong();
         feedback.textContent = misses === 1 ? `Not quite. ${hint}` : `Here is the working. ${solution}`;
       }
       // Invite people only once they have finished the question.
